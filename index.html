@@ -2,7 +2,7 @@
 <html lang="th">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <title>Laundry Report</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://unpkg.com/lucide@latest"></script>
@@ -22,9 +22,12 @@
         html, body {
             touch-action: manipulation;
             -webkit-text-size-adjust: 100%;
+            -webkit-touch-callout: none;
+            overscroll-behavior-x: none;
         }
-        button, a, [role="button"] {
+        button, a, [role="button"], label {
             touch-action: manipulation;
+            -webkit-tap-highlight-color: transparent;
         }
         @media (max-width: 1023px) {
             input, select, textarea {
@@ -37,7 +40,7 @@
 </head>
 <body class="bg-slate-50 text-slate-900 min-h-screen">
 
-    <!-- Smooth Loading Screen (Shown on login / sync) -->
+    <!-- Smooth Loading Screen -->
     <div id="loading-screen" class="fixed inset-0 z-[120] hidden items-center justify-center bg-slate-900/35 backdrop-blur-sm opacity-0 transition-opacity duration-200">
         <div class="bg-white/95 border border-slate-100 rounded-2xl px-6 py-5 shadow-xl text-center space-y-2.5 fade-in">
             <div class="w-11 h-11 rounded-xl bg-brand-600 text-white flex items-center justify-center mx-auto shadow-md">
@@ -412,8 +415,20 @@
         };
         const ITEM_CATEGORIES = ['ของใช้', 'น้ำยาซัก'];
 
-        function getTodayStr() { return new Date().toISOString().slice(0, 10); }
-        function getNowTimeStr() { return new Date().toTimeString().slice(0, 5); }
+        function getLocalDateStr(dateObj = new Date()) {
+            const d = dateObj instanceof Date ? dateObj : new Date(dateObj);
+            const y = d.getFullYear();
+            const m = String(d.getMonth() + 1).padStart(2, '0');
+            const day = String(d.getDate()).padStart(2, '0');
+            return `${y}-${m}-${day}`;
+        }
+        function getTodayStr() { return getLocalDateStr(new Date()); }
+        function getNowTimeStr() {
+            const d = new Date();
+            const hh = String(d.getHours()).padStart(2, '0');
+            const mm = String(d.getMinutes()).padStart(2, '0');
+            return `${hh}:${mm}`;
+        }
         function escapeHtml(str) {
             return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
         }
@@ -524,7 +539,7 @@
                             setSyncStatus('ไม่ได้รับการยืนยัน', 'text-amber-600');
                             showToast('บันทึกไม่ถูกยืนยัน (เช็ก Policy ของตาราง app_state)', 'warning');
                         } else {
-                            const now = new Date().toTimeString().slice(0, 5);
+                            const now = getNowTimeStr();
                             setSyncStatus(`ซิงค์แล้ว ${now}`, 'text-emerald-600');
                         }
                     });
@@ -558,7 +573,7 @@
                         laundryTypesByDept: parsed.laundryTypesByDept || state.laundryTypesByDept
                     };
                     localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-                    const now = new Date().toTimeString().slice(0, 5);
+                    const now = getNowTimeStr();
                     setSyncStatus(`ซิงค์แล้ว ${now}`, 'text-emerald-600');
                     if (currentUser && forceRender) renderView();
                 } else {
@@ -599,7 +614,7 @@
                                     laundryTypesByDept: nextData.laundryTypesByDept || state.laundryTypesByDept
                                 };
                                 localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-                                const now = new Date().toTimeString().slice(0, 5);
+                                const now = getNowTimeStr();
                                 setSyncStatus(`สด ${now}`, 'text-emerald-600');
                                 if (currentUser) renderView();
                             } else {
@@ -840,7 +855,7 @@
                     </div>`;
             } else if (activeView === 'laundry') {
                 titleEl.textContent = 'นับส่งผ้ารายวัน';
-                subEl.textContent = 'แยกสรุปยอดผ้าส่งรายวันและรายเดือนของแต่ละแผนก HK (แยกตึก A, B, Pano), FB, FO, SPA';
+                subEl.textContent = 'สรุปยอดผ้าส่งรายวันและรายเดือนตามวันที่ส่งจริง';
                 actionsEl.innerHTML = `
                     <button type="button" onclick="syncNow()" class="px-3.5 py-2 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-sm font-semibold rounded-xl">รีเฟรชยอด</button>
                     ${isAdmin ? `<button type="button" onclick="exportLaundryCsv()" class="px-4 py-2 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-sm font-semibold rounded-xl">ดาวน์โหลดย้อนหลัง (CSV)</button>` : ''}
@@ -866,13 +881,13 @@
                         ? HK_BUILDINGS.map(b => {
                             const bRows = rows.filter(l => normalizeHkBuilding(l.building) === b);
                             const qty = bRows.reduce((s, l) => s + Number(l.quantity || 0), 0);
-                            const typeMap = new Map();
+                            const bTypeMap = new Map();
                             bRows.forEach(l => {
                                 const name = l.itemName || 'ไม่ระบุชนิด';
-                                typeMap.set(name, (typeMap.get(name) || 0) + Number(l.quantity || 0));
+                                bTypeMap.set(name, (bTypeMap.get(name) || 0) + Number(l.quantity || 0));
                             });
-                            const types = Array.from(typeMap.entries()).sort((a, b) => b[1] - a[1]);
-                            return { building: b, qty, types };
+                            const bTypes = Array.from(bTypeMap.entries()).sort((a, b) => b[1] - a[1]);
+                            return { building: b, qty, types: bTypes };
                         })
                         : [];
 
@@ -1057,7 +1072,7 @@
             const it = state.items.find(x => x.id === itemId);
             if (!it) return;
             it.quantity += qty;
-            state.transactions.unshift({ id: 'tx-' + Date.now(), date, type: 'IN', itemId, itemName: it.name, category: normalizeCategory(it.category), quantity: qty, userId: currentUser.id, userName: currentUser.name, status: 'APPROVED' });
+            state.transactions.unshift({ id: 'tx-' + Date.now(), date, time: getNowTimeStr(), type: 'IN', itemId, itemName: it.name, category: normalizeCategory(it.category), quantity: qty, userId: currentUser.id, userName: currentUser.name, status: 'APPROVED' });
             saveState(); closeModal('stockin-modal'); renderView(); showToast('รับของเข้าสต็อกแล้ว');
         });
 
@@ -1321,6 +1336,16 @@
         }
 
         lucide.createIcons();
+        ['gesturestart', 'gesturechange', 'gestureend'].forEach((evtName) => {
+            document.addEventListener(evtName, (e) => {
+                e.preventDefault();
+            }, { passive: false });
+        });
+        document.addEventListener('touchmove', (e) => {
+            if (e.touches && e.touches.length > 1) {
+                e.preventDefault();
+            }
+        }, { passive: false });
         let lastTouchEnd = 0;
         document.addEventListener('touchend', (e) => {
             const tag = e.target && e.target.tagName;
@@ -1334,12 +1359,27 @@
         loadRememberedCredentials();
         subscribeSupabaseRealtime();
         loadStateFromSupabase({ showOverlay: false });
+        let lastObservedDate = getTodayStr();
+        function checkLocalDateRollover() {
+            const currentDate = getTodayStr();
+            if (currentDate !== lastObservedDate) {
+                const prevDate = lastObservedDate;
+                lastObservedDate = currentDate;
+                if (laundryDateFilter === prevDate) laundryDateFilter = currentDate;
+                if (laundryMonthFilter === prevDate.slice(0, 7)) laundryMonthFilter = currentDate.slice(0, 7);
+                if (currentUser) renderView();
+            }
+        }
         document.addEventListener('visibilitychange', () => {
-            if (document.visibilityState === 'visible' && currentUser) {
-                loadStateFromSupabase({ showOverlay: false, forceRender: true });
+            if (document.visibilityState === 'visible') {
+                checkLocalDateRollover();
+                if (currentUser) {
+                    loadStateFromSupabase({ showOverlay: false, forceRender: true });
+                }
             }
         });
         setInterval(() => {
+            checkLocalDateRollover();
             if (document.visibilityState === 'visible' && currentUser && supabaseClient) {
                 loadStateFromSupabase({ showOverlay: false, forceRender: true });
             }
