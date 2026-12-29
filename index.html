@@ -2,7 +2,7 @@
 <html lang="th">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Laundry Report</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://unpkg.com/lucide@latest"></script>
@@ -19,6 +19,18 @@
         };
     </script>
     <style>
+        html, body {
+            touch-action: manipulation;
+            -webkit-text-size-adjust: 100%;
+        }
+        button, a, [role="button"] {
+            touch-action: manipulation;
+        }
+        @media (max-width: 1023px) {
+            input, select, textarea {
+                font-size: 16px !important;
+            }
+        }
         .fade-in { animation: fadeIn 0.2s ease-out; }
         @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
     </style>
@@ -258,6 +270,10 @@
                     </div>
                 </div>
                 <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">เวลาเบิก *</label>
+                    <input type="time" id="request-time" required class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm">
+                </div>
+                <div>
                     <label class="block text-xs font-semibold text-slate-700 mb-1">เหตุผลการเบิก</label>
                     <input type="text" id="request-note" class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm">
                 </div>
@@ -292,6 +308,19 @@
                         <label class="block text-xs font-semibold text-slate-700 mb-1">วันที่ส่ง *</label>
                         <input type="date" id="laundry-date" required class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm">
                     </div>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">เวลาส่งผ้า *</label>
+                    <input type="time" id="laundry-time" required class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm">
+                </div>
+                <div id="laundry-building-wrap">
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">ตึก/โซน (เฉพาะแผนก HK) *</label>
+                    <select id="laundry-building" class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm bg-white">
+                        <option value="A">ตึก A</option>
+                        <option value="B">ตึก B</option>
+                        <option value="Pano">ตึก Pano</option>
+                        <option value="Villa">Villa</option>
+                    </select>
                 </div>
                 <div>
                     <div class="flex items-center justify-between mb-1">
@@ -374,6 +403,7 @@
         const REMEMBER_CRED_KEY = 'laundry_report_remember_cred_v1';
         const DEFAULT_LAUNDRY_PRESETS = ['ผ้าปูที่นอน', 'ปลอกหมอน', 'ปลอกผ้านวม', 'ผ้าเช็ดตัว', 'ผ้าเช็ดหน้า', 'ผ้าเช็ดเท้า', 'ผ้าคลุมเตียง', 'ผ้าม่าน'];
         const LAUNDRY_DEPTS = ['HK', 'FB', 'FO', 'SPA'];
+        const HK_BUILDINGS = ['A', 'B', 'Pano', 'Villa'];
         const DEPT_META = {
             HK: { label: 'HK (แม่บ้าน/ห้องพัก)', badge: 'bg-indigo-50 text-indigo-700', border: 'border-indigo-200', accent: 'text-indigo-600' },
             FB: { label: 'FB (อาหารและเครื่องดื่ม)', badge: 'bg-emerald-50 text-emerald-700', border: 'border-emerald-200', accent: 'text-emerald-600' },
@@ -383,10 +413,12 @@
         const ITEM_CATEGORIES = ['ของใช้', 'น้ำยาซัก'];
 
         function getTodayStr() { return new Date().toISOString().slice(0, 10); }
+        function getNowTimeStr() { return new Date().toTimeString().slice(0, 5); }
         function escapeHtml(str) {
             return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
         }
         function normalizeCategory(cat) { return ITEM_CATEGORIES.includes(cat) ? cat : 'ของใช้'; }
+        function normalizeHkBuilding(b) { return HK_BUILDINGS.includes(b) ? b : 'A'; }
 
         function createDefaultState() {
             return {
@@ -420,7 +452,10 @@
                     users: Array.isArray(parsed.users) ? parsed.users : [],
                     items: Array.isArray(parsed.items) ? parsed.items.map(it => ({ ...it, category: normalizeCategory(it.category) })) : [],
                     transactions: Array.isArray(parsed.transactions) ? parsed.transactions : [],
-                    laundry: Array.isArray(parsed.laundry) ? parsed.laundry : [],
+                    laundry: Array.isArray(parsed.laundry) ? parsed.laundry.map(l => ({
+                        ...l,
+                        building: (l.dept || 'HK') === 'HK' ? normalizeHkBuilding(l.building) : ''
+                    })) : [],
                     laundryTypesByDept: deptMap
                 };
             } catch (e) {
@@ -434,9 +469,12 @@
         let inventoryCategoryFilter = 'ALL';
         let laundryDateFilter = getTodayStr();
         let laundryDeptFilter = 'ALL';
+        let laundryHkBuildingFilter = 'ALL';
         let laundrySummaryMode = 'daily';
         let laundryMonthFilter = getTodayStr().slice(0, 7);
         let laundryTypeManageDept = 'HK';
+        let supabaseRealtimeChannel = null;
+        let lastSupabaseSyncAt = 0;
 
         function setLoadingVisible(visible, label = 'กำลังเข้าสู่ระบบ...') {
             const el = document.getElementById('loading-screen');
@@ -468,14 +506,23 @@
             localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
             if (supabaseClient) {
                 setSyncStatus('กำลังซิงค์...', 'text-amber-600');
+                lastSupabaseSyncAt = Date.now();
                 supabaseClient
                     .from('app_state')
-                    .upsert({ id: SUPABASE_ROW_ID, data: state, updated_at: new Date().toISOString() })
-                    .then(({ error }) => {
+                    .upsert(
+                        { id: SUPABASE_ROW_ID, data: state, updated_at: new Date().toISOString() },
+                        { onConflict: 'id' }
+                    )
+                    .select('id, updated_at')
+                    .then(({ data, error }) => {
                         if (error) {
                             console.error('Supabase save error:', error);
                             setSyncStatus('ซิงค์ไม่สำเร็จ', 'text-rose-600');
-                            showToast('บันทึกขึ้นออนไลน์ไม่สำเร็จ (เช็กตาราง app_state ใน Supabase)', 'warning');
+                            showToast(`บันทึกขึ้นออนไลน์ไม่สำเร็จ: ${error.message || 'เช็ก RLS/ตาราง app_state'}`, 'warning');
+                        } else if (!data || data.length === 0) {
+                            console.warn('Supabase upsert returned empty rows');
+                            setSyncStatus('ไม่ได้รับการยืนยัน', 'text-amber-600');
+                            showToast('บันทึกไม่ถูกยืนยัน (เช็ก Policy ของตาราง app_state)', 'warning');
                         } else {
                             const now = new Date().toTimeString().slice(0, 5);
                             setSyncStatus(`ซิงค์แล้ว ${now}`, 'text-emerald-600');
@@ -484,32 +531,38 @@
             }
         }
 
-        async function loadStateFromSupabase({ showOverlay = false, label = 'กำลังซิงค์ข้อมูล...' } = {}) {
+        async function loadStateFromSupabase({ showOverlay = false, label = 'กำลังซิงค์ข้อมูล...', forceRender = true } = {}) {
             if (!supabaseClient) return false;
             if (showOverlay) setLoadingVisible(true, label);
             setSyncStatus('กำลังซิงค์...', 'text-amber-600');
             try {
                 const { data, error } = await supabaseClient
                     .from('app_state')
-                    .select('data')
+                    .select('data, updated_at')
                     .eq('id', SUPABASE_ROW_ID)
-                    .maybeSingle();
+                    .limit(1);
                 if (error) throw error;
-                if (data && data.data && typeof data.data === 'object') {
-                    const parsed = data.data;
+                const row = Array.isArray(data) ? data[0] : data;
+                if (row && row.data && typeof row.data === 'object') {
+                    const parsed = row.data;
                     state = {
                         ...state,
                         ...parsed,
                         users: Array.isArray(parsed.users) ? parsed.users : [],
                         items: Array.isArray(parsed.items) ? parsed.items.map(it => ({ ...it, category: normalizeCategory(it.category) })) : [],
                         transactions: Array.isArray(parsed.transactions) ? parsed.transactions : [],
-                        laundry: Array.isArray(parsed.laundry) ? parsed.laundry : [],
+                        laundry: Array.isArray(parsed.laundry) ? parsed.laundry.map(l => ({
+                            ...l,
+                            building: (l.dept || 'HK') === 'HK' ? normalizeHkBuilding(l.building) : ''
+                        })) : [],
                         laundryTypesByDept: parsed.laundryTypesByDept || state.laundryTypesByDept
                     };
                     localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
                     const now = new Date().toTimeString().slice(0, 5);
                     setSyncStatus(`ซิงค์แล้ว ${now}`, 'text-emerald-600');
-                    if (currentUser) renderView();
+                    if (currentUser && forceRender) renderView();
+                } else {
+                    setSyncStatus('ไม่พบแถว main', 'text-amber-600');
                 }
                 return true;
             } catch (e) {
@@ -518,6 +571,45 @@
                 return false;
             } finally {
                 if (showOverlay) setLoadingVisible(false);
+            }
+        }
+
+        function subscribeSupabaseRealtime() {
+            if (!supabaseClient || supabaseRealtimeChannel) return;
+            try {
+                supabaseRealtimeChannel = supabaseClient
+                    .channel('app_state_realtime')
+                    .on(
+                        'postgres_changes',
+                        { event: '*', schema: 'public', table: 'app_state', filter: `id=eq.${SUPABASE_ROW_ID}` },
+                        (payload) => {
+                            if (Date.now() - lastSupabaseSyncAt < 1500) return;
+                            const nextData = payload?.new?.data;
+                            if (nextData && typeof nextData === 'object') {
+                                state = {
+                                    ...state,
+                                    ...nextData,
+                                    users: Array.isArray(nextData.users) ? nextData.users : [],
+                                    items: Array.isArray(nextData.items) ? nextData.items.map(it => ({ ...it, category: normalizeCategory(it.category) })) : [],
+                                    transactions: Array.isArray(nextData.transactions) ? nextData.transactions : [],
+                                    laundry: Array.isArray(nextData.laundry) ? nextData.laundry.map(l => ({
+                                        ...l,
+                                        building: (l.dept || 'HK') === 'HK' ? normalizeHkBuilding(l.building) : ''
+                                    })) : [],
+                                    laundryTypesByDept: nextData.laundryTypesByDept || state.laundryTypesByDept
+                                };
+                                localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+                                const now = new Date().toTimeString().slice(0, 5);
+                                setSyncStatus(`สด ${now}`, 'text-emerald-600');
+                                if (currentUser) renderView();
+                            } else {
+                                loadStateFromSupabase({ showOverlay: false, forceRender: true });
+                            }
+                        }
+                    )
+                    .subscribe();
+            } catch (e) {
+                console.warn('Realtime subscribe skipped:', e);
             }
         }
 
@@ -615,8 +707,12 @@
 
             submitBtn.disabled = true;
             setLoadingVisible(true, 'กำลังเข้าสู่ระบบ...');
+            const minLoadingPromise = new Promise((resolve) => setTimeout(resolve, 3000));
             try {
-                await loadStateFromSupabase({ showOverlay: false });
+                await Promise.all([
+                    loadStateFromSupabase({ showOverlay: false }),
+                    minLoadingPromise
+                ]);
                 const user = state.users.find(u => String(u.loginId || u.email || '').toLowerCase() === loginId && String(u.password || '') === pw);
                 if (!user) {
                     showToast('ไอดีหรือรหัสผ่านไม่ถูกต้อง', 'error');
@@ -719,12 +815,13 @@
                     <div class="bg-white rounded-2xl border border-slate-100 overflow-x-auto">
                         <table class="w-full text-sm text-left">
                             <thead class="bg-slate-50 text-slate-500 text-xs">
-                                <tr><th class="p-3.5">วันที่</th><th class="p-3.5">ประเภท</th><th class="p-3.5">สินค้า</th><th class="p-3.5">หมวดหมู่</th><th class="p-3.5 text-right">จำนวน</th><th class="p-3.5">ผู้ทำรายการ</th><th class="p-3.5">สถานะ</th></tr>
+                                <tr><th class="p-3.5">วันที่</th><th class="p-3.5">เวลา</th><th class="p-3.5">ประเภท</th><th class="p-3.5">สินค้า</th><th class="p-3.5">หมวดหมู่</th><th class="p-3.5 text-right">จำนวน</th><th class="p-3.5">ผู้ทำรายการ</th><th class="p-3.5">สถานะ</th></tr>
                             </thead>
                             <tbody class="divide-y divide-slate-100">
-                                ${rows.length === 0 ? '<tr><td colspan="7" class="p-8 text-center text-slate-400">ยังไม่มีประวัติ</td></tr>' : rows.map(t => `
+                                ${rows.length === 0 ? '<tr><td colspan="8" class="p-8 text-center text-slate-400">ยังไม่มีประวัติ</td></tr>' : rows.map(t => `
                                     <tr>
                                         <td class="p-3.5">${escapeHtml(t.date)}</td>
+                                        <td class="p-3.5 text-slate-500">${escapeHtml(t.time || '-')}</td>
                                         <td class="p-3.5 font-semibold ${t.type === 'IN' ? 'text-emerald-600' : 'text-brand-600'}">${t.type === 'IN' ? 'รับเข้า' : 'เบิกออก'}</td>
                                         <td class="p-3.5">${escapeHtml(t.itemName)}</td>
                                         <td class="p-3.5 text-slate-500">${escapeHtml(normalizeCategory(t.category))}</td>
@@ -743,14 +840,15 @@
                     </div>`;
             } else if (activeView === 'laundry') {
                 titleEl.textContent = 'นับส่งผ้ารายวัน';
-                subEl.textContent = 'แยกสรุปยอดผ้าส่งรายวันและรายเดือนของแต่ละแผนก HK, FB, FO, SPA';
+                subEl.textContent = 'แยกสรุปยอดผ้าส่งรายวันและรายเดือนของแต่ละแผนก HK (แยกตึก A, B, Pano), FB, FO, SPA';
                 actionsEl.innerHTML = `
+                    <button type="button" onclick="syncNow()" class="px-3.5 py-2 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-sm font-semibold rounded-xl">รีเฟรชยอด</button>
                     ${isAdmin ? `<button type="button" onclick="exportLaundryCsv()" class="px-4 py-2 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-sm font-semibold rounded-xl">ดาวน์โหลดย้อนหลัง (CSV)</button>` : ''}
                     ${isAdmin ? `<button onclick="openLaundryTypesModal()" class="px-4 py-2 bg-white border border-slate-200 text-slate-700 text-sm font-semibold rounded-xl">จัดการรายการผ้า</button>` : ''}
                     <button onclick="openLaundryModal()" class="px-4 py-2 bg-indigo-600 text-white text-sm font-semibold rounded-xl">+ บันทึกส่งผ้า</button>
                 `;
                 const periodRows = laundrySummaryMode === 'monthly'
-                    ? state.laundry.filter(l => String(l.date || '').startsWith(laundryMonthFilter || getTodayStr().slice(0, 7)))
+                    ? state.laundry.filter(l => (l.date || '').startsWith(laundryMonthFilter || getTodayStr().slice(0, 7)))
                     : (laundryDateFilter ? state.laundry.filter(l => l.date === laundryDateFilter) : state.laundry);
 
                 const deptSections = LAUNDRY_DEPTS.map(dept => {
@@ -763,10 +861,30 @@
                         typeMap.set(name, (typeMap.get(name) || 0) + Number(l.quantity || 0));
                     });
                     const types = Array.from(typeMap.entries()).sort((a, b) => b[1] - a[1]);
-                    return { dept, meta, rows, totalQty, types };
+
+                    const buildingSummary = dept === 'HK'
+                        ? HK_BUILDINGS.map(b => {
+                            const bRows = rows.filter(l => normalizeHkBuilding(l.building) === b);
+                            const qty = bRows.reduce((s, l) => s + Number(l.quantity || 0), 0);
+                            const typeMap = new Map();
+                            bRows.forEach(l => {
+                                const name = l.itemName || 'ไม่ระบุชนิด';
+                                typeMap.set(name, (typeMap.get(name) || 0) + Number(l.quantity || 0));
+                            });
+                            const types = Array.from(typeMap.entries()).sort((a, b) => b[1] - a[1]);
+                            return { building: b, qty, types };
+                        })
+                        : [];
+
+                    return { dept, meta, rows, totalQty, types, buildingSummary };
                 });
 
-                const tableRows = laundryDeptFilter === 'ALL' ? periodRows : periodRows.filter(l => (l.dept || 'HK') === laundryDeptFilter);
+                const tableRows = periodRows.filter(l => {
+                    const dept = l.dept || 'HK';
+                    if (laundryDeptFilter !== 'ALL' && dept !== laundryDeptFilter) return false;
+                    if (dept === 'HK' && laundryHkBuildingFilter !== 'ALL' && normalizeHkBuilding(l.building) !== laundryHkBuildingFilter) return false;
+                    return true;
+                });
                 const tableTotalQty = tableRows.reduce((s, l) => s + Number(l.quantity || 0), 0);
 
                 contentEl.innerHTML = `
@@ -786,7 +904,7 @@
                     </div>
 
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        ${deptSections.map(({ dept, meta, totalQty, types }) => `
+                        ${deptSections.map(({ dept, meta, totalQty, types, buildingSummary }) => `
                             <section class="bg-white rounded-2xl border ${meta.border} p-5 space-y-3.5">
                                 <div class="flex items-start justify-between gap-2">
                                     <div>
@@ -795,6 +913,24 @@
                                     </div>
                                     <button type="button" onclick="openLaundryModal(null, '${dept}')" class="px-3 py-1.5 text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-white rounded-xl">+ ส่งผ้า ${dept}</button>
                                 </div>
+                                ${dept === 'HK' ? `
+                                    <div class="grid grid-cols-2 gap-2 pt-1">
+                                        ${buildingSummary.map(bs => `
+                                            <button type="button" onclick="laundryDeptFilter='HK';laundryHkBuildingFilter='${bs.building}';renderView();" class="p-2.5 rounded-xl border text-left transition ${laundryDeptFilter === 'HK' && laundryHkBuildingFilter === bs.building ? 'bg-indigo-50 border-indigo-300' : 'bg-slate-50/70 border-slate-100 hover:bg-slate-100'}">
+                                                <div class="flex items-center justify-between gap-1">
+                                                    <span class="text-[11px] font-bold text-slate-600">${bs.building === 'Villa' ? 'Villa' : `ตึก ${bs.building}`}</span>
+                                                    <span class="text-sm font-bold text-indigo-700">${bs.qty} <span class="text-[10px] font-normal text-slate-400">ชิ้น</span></span>
+                                                </div>
+                                                <div class="mt-1.5 space-y-0.5">
+                                                    ${bs.types.length === 0
+                                                        ? `<div class="text-[10px] text-slate-400">-</div>`
+                                                        : bs.types.map(([name, qty]) => `<div class="flex items-center justify-between text-[10px] text-slate-600"><span class="truncate pr-1">${escapeHtml(name)}</span><span class="font-semibold text-slate-800 shrink-0">${qty}</span></div>`).join('')
+                                                    }
+                                                </div>
+                                            </button>
+                                        `).join('')}
+                                    </div>
+                                ` : ''}
                                 <div class="border-t border-slate-100 pt-3 space-y-1.5">
                                     ${types.length === 0
                                         ? `<div class="text-xs text-slate-400 py-3 text-center">ไม่มีรายการส่งผ้าของแผนก ${dept}</div>`
@@ -806,26 +942,36 @@
                     </div>
 
                     <div class="flex flex-wrap items-center justify-between gap-3 bg-white p-4 rounded-2xl border border-slate-100">
-                        <select onchange="laundryDeptFilter=this.value;renderView();" class="px-3 py-1.5 rounded-xl border border-slate-200 text-sm bg-white">
-                            <option value="ALL" ${laundryDeptFilter === 'ALL' ? 'selected' : ''}>ตาราง: ทุกแผนก</option>
-                            ${LAUNDRY_DEPTS.map(d => `<option value="${d}" ${laundryDeptFilter === d ? 'selected' : ''}>ตาราง: ${d}</option>`).join('')}
-                        </select>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <select onchange="laundryDeptFilter=this.value;if(this.value!=='HK')laundryHkBuildingFilter='ALL';renderView();" class="px-3 py-1.5 rounded-xl border border-slate-200 text-sm bg-white">
+                                <option value="ALL" ${laundryDeptFilter === 'ALL' ? 'selected' : ''}>ตาราง: ทุกแผนก</option>
+                                ${LAUNDRY_DEPTS.map(d => `<option value="${d}" ${laundryDeptFilter === d ? 'selected' : ''}>ตาราง: ${d}</option>`).join('')}
+                            </select>
+                            <select onchange="laundryDeptFilter='HK';laundryHkBuildingFilter=this.value;renderView();" class="px-3 py-1.5 rounded-xl border border-slate-200 text-sm bg-white">
+                                <option value="ALL" ${laundryHkBuildingFilter === 'ALL' ? 'selected' : ''}>ตึก HK: ทุกตึก</option>
+                                ${HK_BUILDINGS.map(b => `<option value="${b}" ${laundryHkBuildingFilter === b ? 'selected' : ''}>${b === 'Villa' ? 'Villa' : `ตึก ${b}`}</option>`).join('')}
+                            </select>
+                        </div>
                         <div class="text-sm font-bold text-indigo-600">รวมในตาราง: ${tableTotalQty} ชิ้น</div>
                     </div>
 
                     <div class="bg-white rounded-2xl border border-slate-100 overflow-x-auto">
                         <table class="w-full text-sm text-left">
                             <thead class="bg-slate-50 text-slate-500 text-xs">
-                                <tr><th class="p-3.5">วันที่</th><th class="p-3.5">แผนก</th><th class="p-3.5">รายการผ้า</th><th class="p-3.5 text-right">จำนวน</th><th class="p-3.5">ผู้บันทึก</th><th class="p-3.5 text-right">จัดการ</th></tr>
+                                <tr><th class="p-3.5">วันที่</th><th class="p-3.5">เวลา</th><th class="p-3.5">แผนก</th><th class="p-3.5">ตึก/โซน</th><th class="p-3.5">รายการผ้า</th><th class="p-3.5 text-right">จำนวน</th><th class="p-3.5">ผู้บันทึก</th><th class="p-3.5 text-right">จัดการ</th></tr>
                             </thead>
                             <tbody class="divide-y divide-slate-100">
-                                ${tableRows.length === 0 ? '<tr><td colspan="6" class="p-8 text-center text-slate-400">ไม่มีรายการส่งผ้า</td></tr>' : tableRows.map(l => {
+                                ${tableRows.length === 0 ? '<tr><td colspan="8" class="p-8 text-center text-slate-400">ไม่มีรายการส่งผ้า</td></tr>' : tableRows.map(l => {
                                     const dept = l.dept || 'HK';
                                     const meta = DEPT_META[dept] || DEPT_META.HK;
+                                    const bVal = normalizeHkBuilding(l.building);
+                                    const buildingLabel = dept === 'HK' ? (bVal === 'Villa' ? 'Villa' : `ตึก ${bVal}`) : '-';
                                     return `
                                     <tr>
                                         <td class="p-3.5">${escapeHtml(l.date)}</td>
+                                        <td class="p-3.5 text-slate-500">${escapeHtml(l.time || '-')}</td>
                                         <td class="p-3.5"><span class="px-2 py-0.5 text-xs font-bold rounded-lg ${meta.badge}">${escapeHtml(dept)}</span></td>
+                                        <td class="p-3.5 text-xs font-semibold text-slate-700">${escapeHtml(buildingLabel)}</td>
                                         <td class="p-3.5 font-semibold">${escapeHtml(l.itemName)}</td>
                                         <td class="p-3.5 text-right font-bold text-indigo-600">${l.quantity}</td>
                                         <td class="p-3.5 text-slate-600">${escapeHtml(l.userName)}</td>
@@ -929,6 +1075,7 @@
             catSelect.value = preItem ? normalizeCategory(preItem.category) : (inventoryCategoryFilter !== 'ALL' ? inventoryCategoryFilter : 'ALL');
             populateRequestItems(preselectId);
             document.getElementById('request-date').value = getTodayStr();
+            document.getElementById('request-time').value = getNowTimeStr();
             openModal('request-modal');
         }
 
@@ -937,10 +1084,11 @@
             const itemId = document.getElementById('request-item').value;
             const qty = Number(document.getElementById('request-qty').value);
             const date = document.getElementById('request-date').value;
+            const time = document.getElementById('request-time').value || getNowTimeStr();
             const it = state.items.find(x => x.id === itemId);
             if (!it) return showToast('กรุณาเลือกสินค้า', 'warning');
             if (qty > it.quantity) return showToast('จำนวนเบิกเกินคงเหลือ', 'warning');
-            state.transactions.unshift({ id: 'tx-' + Date.now(), date, type: 'OUT', itemId, itemName: it.name, category: normalizeCategory(it.category), quantity: qty, userId: currentUser.id, userName: currentUser.name, status: 'PENDING' });
+            state.transactions.unshift({ id: 'tx-' + Date.now(), date, time, type: 'OUT', itemId, itemName: it.name, category: normalizeCategory(it.category), quantity: qty, userId: currentUser.id, userName: currentUser.name, status: 'PENDING' });
             saveState(); closeModal('request-modal'); renderView(); showToast('ส่งคำขอเบิกแล้ว');
         });
 
@@ -974,6 +1122,12 @@
             const list = getLaundryTypesForDept(targetDept);
             sel.innerHTML = list.length ? list.map(name => `<option value="${escapeHtml(name)}">${escapeHtml(name)}</option>`).join('') : `<option value="">ยังไม่มีรายการผ้าของแผนก ${escapeHtml(targetDept)}</option>`;
             if (selectedValue && list.includes(selectedValue)) sel.value = selectedValue;
+        }
+
+        function toggleLaundryBuildingField(dept) {
+            const wrap = document.getElementById('laundry-building-wrap');
+            if (!wrap) return;
+            wrap.classList.toggle('hidden', (dept || 'HK') !== 'HK');
         }
 
         function setLaundryTypeManageDept(dept) {
@@ -1057,7 +1211,11 @@
             showToast(`ลบรายการผ้าแผนก ${laundryTypeManageDept} แล้ว`);
         }
 
-        document.getElementById('laundry-dept').addEventListener('change', (e) => populateLaundrySelect(null, e.target.value));
+        document.getElementById('laundry-dept').addEventListener('change', (e) => {
+            const dept = e.target.value;
+            toggleLaundryBuildingField(dept);
+            populateLaundrySelect(null, dept);
+        });
 
         function openLaundryModal(editId = null, presetDept = null) {
             document.getElementById('laundry-form').reset();
@@ -1070,15 +1228,22 @@
                 document.getElementById('laundry-modal-title').textContent = 'แก้ไขรายการส่งผ้า';
                 document.getElementById('laundry-id').value = entry.id;
                 document.getElementById('laundry-dept').value = dept;
+                document.getElementById('laundry-building').value = normalizeHkBuilding(entry.building);
                 document.getElementById('laundry-date').value = entry.date;
+                document.getElementById('laundry-time').value = entry.time || getNowTimeStr();
                 document.getElementById('laundry-qty').value = entry.quantity;
                 document.getElementById('laundry-note').value = entry.note || '';
+                toggleLaundryBuildingField(dept);
                 populateLaundrySelect(entry.itemName, dept);
             } else {
                 const dept = presetDept || (laundryDeptFilter !== 'ALL' ? laundryDeptFilter : 'HK');
+                const defaultBuilding = laundryHkBuildingFilter !== 'ALL' ? laundryHkBuildingFilter : 'A';
                 document.getElementById('laundry-modal-title').textContent = `บันทึกส่งผ้ารายวัน (${dept})`;
                 document.getElementById('laundry-dept').value = dept;
+                document.getElementById('laundry-building').value = defaultBuilding;
                 document.getElementById('laundry-date').value = laundryDateFilter || getTodayStr();
+                document.getElementById('laundry-time').value = getNowTimeStr();
+                toggleLaundryBuildingField(dept);
                 populateLaundrySelect(null, dept);
             }
             openModal('laundry-modal');
@@ -1089,18 +1254,22 @@
             e.preventDefault();
             const id = document.getElementById('laundry-id').value;
             const dept = document.getElementById('laundry-dept').value || 'HK';
+            const building = dept === 'HK' ? normalizeHkBuilding(document.getElementById('laundry-building').value) : '';
             const date = document.getElementById('laundry-date').value;
+            const time = document.getElementById('laundry-time').value || getNowTimeStr();
             const itemName = document.getElementById('laundry-item-select').value;
             const quantity = Number(document.getElementById('laundry-qty').value);
             const note = document.getElementById('laundry-note').value.trim();
+            const record = { dept, building, date, time, itemName, quantity, note };
             if (id) {
                 const idx = state.laundry.findIndex(l => l.id === id);
-                if (idx !== -1) state.laundry[idx] = { ...state.laundry[idx], dept, date, itemName, quantity, note };
+                if (idx !== -1) state.laundry[idx] = { ...state.laundry[idx], ...record };
                 showToast('แก้ไขรายการส่งผ้าแล้ว');
             } else {
-                state.laundry.unshift({ id: 'l-' + Date.now(), dept, date, itemName, quantity, note, userId: currentUser.id, userName: currentUser.name });
+                state.laundry.unshift({ id: 'l-' + Date.now(), ...record, userId: currentUser.id, userName: currentUser.name });
                 showToast('บันทึกส่งผ้าแล้ว');
             }
+            laundrySummaryMode = 'daily';
             laundryDateFilter = date;
             laundryMonthFilter = date.slice(0, 7);
             saveState(); closeModal('laundry-modal'); renderView();
@@ -1127,25 +1296,54 @@
         function exportLaundryCsv() {
             if (currentUser?.role !== 'admin') return showToast('เฉพาะแอดมินเท่านั้น', 'warning');
             const periodRows = laundrySummaryMode === 'monthly'
-                ? state.laundry.filter(l => String(l.date || '').startsWith(laundryMonthFilter || getTodayStr().slice(0, 7)))
+                ? state.laundry.filter(l => (l.date || '').startsWith(laundryMonthFilter || getTodayStr().slice(0, 7)))
                 : (laundryDateFilter ? state.laundry.filter(l => l.date === laundryDateFilter) : state.laundry);
-            const rows = (laundryDeptFilter === 'ALL' ? periodRows : periodRows.filter(l => (l.dept || 'HK') === laundryDeptFilter))
-                .map(l => [l.date, l.dept || 'HK', l.itemName, Number(l.quantity || 0), l.userName || '', l.note || '']);
+            const filtered = periodRows.filter(l => {
+                const dept = l.dept || 'HK';
+                if (laundryDeptFilter !== 'ALL' && dept !== laundryDeptFilter) return false;
+                if (dept === 'HK' && laundryHkBuildingFilter !== 'ALL' && normalizeHkBuilding(l.building) !== laundryHkBuildingFilter) return false;
+                return true;
+            });
+            const rows = filtered.map(l => {
+                const dept = l.dept || 'HK';
+                return [l.date, l.time || '', dept, dept === 'HK' ? normalizeHkBuilding(l.building) : '-', l.itemName, Number(l.quantity || 0), l.userName || '', l.note || ''];
+            });
             const suffix = laundrySummaryMode === 'monthly' ? (laundryMonthFilter || 'monthly') : (laundryDateFilter || 'all');
-            downloadCsv(`laundry_${laundryDeptFilter}_${suffix}.csv`, ['วันที่', 'แผนก', 'รายการผ้า', 'จำนวน', 'ผู้บันทึก', 'หมายเหตุ'], rows);
+            downloadCsv(`laundry_${laundryDeptFilter}_${laundryHkBuildingFilter}_${suffix}.csv`, ['วันที่ส่ง', 'เวลา', 'แผนก', 'ตึก', 'รายการผ้า', 'จำนวน', 'ผู้บันทึก', 'หมายเหตุ'], rows);
             showToast('ดาวน์โหลดไฟล์ส่งผ้าย้อนหลังแล้ว');
         }
 
         function exportTransactionsCsv() {
             if (currentUser?.role !== 'admin') return showToast('เฉพาะแอดมินเท่านั้น', 'warning');
-            const rows = state.transactions.map(t => [t.date, t.type === 'IN' ? 'รับเข้า' : 'เบิกออก', t.itemName, normalizeCategory(t.category), Number(t.quantity || 0), t.userName || '', t.status || '']);
-            downloadCsv(`transactions_${getTodayStr()}.csv`, ['วันที่', 'ประเภท', 'สินค้า', 'หมวดหมู่', 'จำนวน', 'ผู้ทำรายการ', 'สถานะ'], rows);
+            const rows = state.transactions.map(t => [t.date, t.time || '', t.type === 'IN' ? 'รับเข้า' : 'เบิกออก', t.itemName, normalizeCategory(t.category), Number(t.quantity || 0), t.userName || '', t.status || '']);
+            downloadCsv(`transactions_${getTodayStr()}.csv`, ['วันที่', 'เวลา', 'ประเภท', 'สินค้า', 'หมวดหมู่', 'จำนวน', 'ผู้ทำรายการ', 'สถานะ'], rows);
             showToast('ดาวน์โหลดประวัติรับ-เบิกแล้ว');
         }
 
         lucide.createIcons();
+        let lastTouchEnd = 0;
+        document.addEventListener('touchend', (e) => {
+            const tag = e.target && e.target.tagName;
+            if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+            const now = Date.now();
+            if (now - lastTouchEnd <= 300) {
+                e.preventDefault();
+            }
+            lastTouchEnd = now;
+        }, { passive: false });
         loadRememberedCredentials();
+        subscribeSupabaseRealtime();
         loadStateFromSupabase({ showOverlay: false });
+        document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'visible' && currentUser) {
+                loadStateFromSupabase({ showOverlay: false, forceRender: true });
+            }
+        });
+        setInterval(() => {
+            if (document.visibilityState === 'visible' && currentUser && supabaseClient) {
+                loadStateFromSupabase({ showOverlay: false, forceRender: true });
+            }
+        }, 10000);
     </script>
 </body>
 </html>
