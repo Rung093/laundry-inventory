@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>ระบบรับ-เบิกของ และนับส่งผ้ารายวัน</title>
+    <title>Laundry Report</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://unpkg.com/lucide@latest"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -24,6 +24,22 @@
     </style>
 </head>
 <body class="bg-slate-50 text-slate-900 min-h-screen">
+
+    <!-- Smooth Loading Screen (Shown on login / sync) -->
+    <div id="loading-screen" class="fixed inset-0 z-[120] hidden items-center justify-center bg-slate-900/35 backdrop-blur-sm opacity-0 transition-opacity duration-200">
+        <div class="bg-white/95 border border-slate-100 rounded-2xl px-6 py-5 shadow-xl text-center space-y-2.5 fade-in">
+            <div class="w-11 h-11 rounded-xl bg-brand-600 text-white flex items-center justify-center mx-auto shadow-md">
+                <i data-lucide="package-check" class="w-5 h-5 animate-pulse"></i>
+            </div>
+            <div class="text-sm font-bold text-slate-900">Laundry Report</div>
+            <div class="flex items-center justify-center gap-1.5 text-xs text-slate-500">
+                <span class="w-1.5 h-1.5 rounded-full bg-brand-600 animate-bounce"></span>
+                <span class="w-1.5 h-1.5 rounded-full bg-brand-600 animate-bounce [animation-delay:0.15s]"></span>
+                <span class="w-1.5 h-1.5 rounded-full bg-brand-600 animate-bounce [animation-delay:0.3s]"></span>
+                <span id="loading-text" class="ml-1">กำลังเข้าสู่ระบบ...</span>
+            </div>
+        </div>
+    </div>
 
     <!-- Toast Notification -->
     <div id="toast" class="fixed top-4 right-4 z-[100] hidden items-center gap-2 px-4 py-3 rounded-xl shadow-lg text-sm font-medium text-white transition-all"></div>
@@ -47,13 +63,8 @@
                 <div class="w-12 h-12 rounded-2xl bg-brand-600 text-white flex items-center justify-center mx-auto shadow-md">
                     <i data-lucide="package-check" class="w-6 h-6"></i>
                 </div>
-                <h1 class="text-2xl font-bold text-slate-900 pt-2">ระบบรับ-เบิกของ</h1>
+                <h1 class="text-2xl font-bold text-slate-900 pt-2">Laundry Report</h1>
                 <p class="text-xs text-slate-500">จัดการสต็อก คำขอเบิก และนับส่งผ้ารายวัน</p>
-            </div>
-
-            <div class="grid grid-cols-2 bg-slate-100 p-1 rounded-xl text-sm font-semibold">
-                <button type="button" id="tab-login" onclick="switchAuthTab('login')" class="py-2 rounded-lg bg-white text-slate-900 shadow-sm transition">เข้าสู่ระบบ</button>
-                <button type="button" id="tab-register" onclick="switchAuthTab('register')" class="py-2 rounded-lg text-slate-500 hover:text-slate-900 transition">ลงทะเบียนใหม่</button>
             </div>
 
             <form id="login-form" class="space-y-3.5">
@@ -65,30 +76,14 @@
                     <label class="block text-xs font-semibold text-slate-700 mb-1">รหัสผ่าน</label>
                     <input type="password" id="login-password" required placeholder="••••••••" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:border-brand-500 outline-none text-sm">
                 </div>
-                <button type="submit" class="w-full py-2.5 bg-brand-600 hover:bg-brand-700 text-white font-semibold rounded-xl shadow-sm transition">เข้าสู่ระบบ</button>
+                <div class="flex items-center justify-between pt-0.5">
+                    <label class="inline-flex items-center gap-2 text-xs font-medium text-slate-600 cursor-pointer select-none">
+                        <input type="checkbox" id="remember-password" class="w-4 h-4 rounded border-slate-300 text-brand-600 focus:ring-brand-500">
+                        <span>จำรหัสผ่าน</span>
+                    </label>
+                </div>
+                <button type="submit" id="login-submit-btn" class="w-full py-2.5 bg-brand-600 hover:bg-brand-700 text-white font-semibold rounded-xl shadow-sm transition">เข้าสู่ระบบ</button>
             </form>
-
-            <form id="register-form" class="space-y-3.5 hidden">
-                <div>
-                    <label class="block text-xs font-semibold text-slate-700 mb-1">ชื่อ-นามสกุล</label>
-                    <input type="text" id="reg-name" required placeholder="กรอกชื่อ-นามสกุล" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:border-brand-500 outline-none text-sm">
-                </div>
-                <div>
-                    <label class="block text-xs font-semibold text-slate-700 mb-1">แผนก</label>
-                    <input type="text" id="reg-dept" placeholder="ซักรีด / แม่บ้าน" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:border-brand-500 outline-none text-sm">
-                </div>
-                <div>
-                    <label class="block text-xs font-semibold text-slate-700 mb-1">ไอดี (ID)</label>
-                    <input type="text" id="reg-id" required placeholder="กรอกไอดีผู้ใช้งาน" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:border-brand-500 outline-none text-sm">
-                </div>
-                <div>
-                    <label class="block text-xs font-semibold text-slate-700 mb-1">รหัสผ่าน</label>
-                    <input type="password" id="reg-password" required minlength="4" placeholder="อย่างน้อย 4 ตัวอักษร" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:border-brand-500 outline-none text-sm">
-                </div>
-                <button type="submit" class="w-full py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-xl shadow-sm transition">สมัครสมาชิก</button>
-            </form>
-
-            <p class="text-[11px] text-center text-slate-400">บัญชีแรกที่ลงทะเบียนจะได้สิทธิ์แอดมินอัตโนมัติ</p>
         </div>
     </div>
 
@@ -102,11 +97,11 @@
                             <i data-lucide="package-check" class="w-5 h-5"></i>
                         </div>
                         <div>
-                            <div class="text-sm font-bold text-slate-900">รับ-เบิกของ</div>
+                            <div class="text-sm font-bold text-slate-900">Laundry Report</div>
                             <div id="role-badge" class="text-[11px] font-semibold text-brand-600">ADMIN</div>
                         </div>
                     </div>
-                    <button type="button" onclick="toggleMobileNav()" class="lg:hidden p-2 rounded-lg text-slate-500 hover:bg-slate-100">
+                    <button type="button" onclick="toggleMobileNav()" class="lg:hidden p-2 rounded-lg text-slate-500 hover:bg-slate-100" aria-label="เปิดปิดเมนู">
                         <i data-lucide="menu" class="w-5 h-5"></i>
                     </button>
                 </div>
@@ -127,10 +122,14 @@
                 </nav>
             </div>
 
-            <div class="p-3 border-t border-slate-100 space-y-2">
-                <div class="px-3 py-2 rounded-xl bg-slate-50">
-                    <div id="user-name-display" class="text-xs font-bold text-slate-800 truncate">-</div>
-                    <div id="user-dept-display" class="text-[11px] text-slate-500 truncate">-</div>
+            <div id="sidebar-footer" class="p-3 border-t border-slate-100 space-y-2 hidden lg:block">
+                <div class="flex items-center justify-between px-3 py-2 rounded-xl bg-slate-50">
+                    <div class="min-w-0">
+                        <div id="sync-status-text" class="text-[11px] font-semibold text-emerald-600">พร้อมใช้งาน</div>
+                        <div id="user-name-display" class="text-xs font-bold text-slate-800 truncate">-</div>
+                        <div id="user-dept-display" class="text-[11px] text-slate-500 truncate">-</div>
+                    </div>
+                    <button type="button" onclick="syncNow()" class="px-2.5 py-1 text-xs font-semibold bg-white border border-slate-200 hover:bg-slate-100 rounded-lg shrink-0">ซิงค์</button>
                 </div>
                 <button type="button" onclick="logout()" class="w-full py-2 px-3 text-xs font-semibold text-rose-600 hover:bg-rose-50 rounded-xl transition">
                     ออกจากระบบ
@@ -372,6 +371,7 @@
         // ===========================
 
         const STORAGE_KEY = 'laundry_inventory_state_v1';
+        const REMEMBER_CRED_KEY = 'laundry_report_remember_cred_v1';
         const DEFAULT_LAUNDRY_PRESETS = ['ผ้าปูที่นอน', 'ปลอกหมอน', 'ปลอกผ้านวม', 'ผ้าเช็ดตัว', 'ผ้าเช็ดหน้า', 'ผ้าเช็ดเท้า', 'ผ้าคลุมเตียง', 'ผ้าม่าน'];
         const LAUNDRY_DEPTS = ['HK', 'FB', 'FO', 'SPA'];
         const DEPT_META = {
@@ -381,6 +381,52 @@
             SPA: { label: 'SPA (สปา)', badge: 'bg-rose-50 text-rose-700', border: 'border-rose-200', accent: 'text-rose-600' }
         };
         const ITEM_CATEGORIES = ['ของใช้', 'น้ำยาซัก'];
+
+        function getTodayStr() { return new Date().toISOString().slice(0, 10); }
+        function escapeHtml(str) {
+            return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+        }
+        function normalizeCategory(cat) { return ITEM_CATEGORIES.includes(cat) ? cat : 'ของใช้'; }
+
+        function createDefaultState() {
+            return {
+                users: [],
+                items: [],
+                transactions: [],
+                laundry: [],
+                laundryTypes: [...DEFAULT_LAUNDRY_PRESETS],
+                laundryTypesByDept: {
+                    HK: [...DEFAULT_LAUNDRY_PRESETS],
+                    FB: ['ผ้าเช็ดปาก', 'ผ้าปูโต๊ะ', 'ผ้าเช็ดมือ'],
+                    FO: ['ผ้าเช็ดทำความสะอาด', 'ผ้าคลุมเคาน์เตอร์'],
+                    SPA: ['ผ้าเช็ดตัวสปา', 'เสื้อคลุมสปา', 'ผ้าปูเตียงสปา']
+                }
+            };
+        }
+
+        function loadState() {
+            const fallback = createDefaultState();
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (!raw) return fallback;
+                const parsed = JSON.parse(raw);
+                if (!parsed || typeof parsed !== 'object') return fallback;
+                const deptMap = parsed.laundryTypesByDept && typeof parsed.laundryTypesByDept === 'object'
+                    ? parsed.laundryTypesByDept
+                    : fallback.laundryTypesByDept;
+                return {
+                    ...fallback,
+                    ...parsed,
+                    users: Array.isArray(parsed.users) ? parsed.users : [],
+                    items: Array.isArray(parsed.items) ? parsed.items.map(it => ({ ...it, category: normalizeCategory(it.category) })) : [],
+                    transactions: Array.isArray(parsed.transactions) ? parsed.transactions : [],
+                    laundry: Array.isArray(parsed.laundry) ? parsed.laundry : [],
+                    laundryTypesByDept: deptMap
+                };
+            } catch (e) {
+                return fallback;
+            }
+        }
 
         let state = loadState();
         let currentUser = null;
@@ -392,60 +438,56 @@
         let laundryMonthFilter = getTodayStr().slice(0, 7);
         let laundryTypeManageDept = 'HK';
 
-        function getTodayStr() { return new Date().toISOString().slice(0, 10); }
-        function escapeHtml(str) {
-            return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+        function setLoadingVisible(visible, label = 'กำลังเข้าสู่ระบบ...') {
+            const el = document.getElementById('loading-screen');
+            const textEl = document.getElementById('loading-text');
+            if (!el) return;
+            if (textEl) textEl.textContent = label;
+            clearTimeout(window._loadingHideTimer);
+            if (visible) {
+                el.classList.remove('hidden');
+                el.classList.add('flex');
+                requestAnimationFrame(() => el.classList.remove('opacity-0'));
+            } else {
+                el.classList.add('opacity-0');
+                window._loadingHideTimer = setTimeout(() => {
+                    el.classList.add('hidden');
+                    el.classList.remove('flex');
+                }, 200);
+            }
         }
-        function normalizeCategory(cat) { return ITEM_CATEGORIES.includes(cat) ? cat : 'ของใช้'; }
 
-        function loadState() {
-            try {
-                const raw = localStorage.getItem(STORAGE_KEY);
-                if (raw) {
-                    const parsed = JSON.parse(raw);
-                    if (!parsed.laundryTypesByDept) {
-                        const base = Array.isArray(parsed.laundryTypes) && parsed.laundryTypes.length ? parsed.laundryTypes : DEFAULT_LAUNDRY_PRESETS;
-                        parsed.laundryTypesByDept = {
-                            HK: [...base],
-                            FB: ['ผ้าเช็ดปาก', 'ผ้าปูโต๊ะ', 'ผ้าเช็ดมือ'],
-                            FO: ['ผ้าเช็ดทำความสะอาด', 'ผ้าคลุมเคาน์เตอร์'],
-                            SPA: ['ผ้าเช็ดตัวสปา', 'เสื้อคลุมสปา', 'ผ้าปูเตียงสปา']
-                        };
-                    }
-                    if (Array.isArray(parsed.items)) parsed.items = parsed.items.map(it => ({ ...it, category: normalizeCategory(it.category) }));
-                    parsed.users = Array.isArray(parsed.users) ? parsed.users : [];
-                    return parsed;
-                }
-            } catch (e) {}
-            return {
-                users: [], items: [], transactions: [], laundry: [],
-                laundryTypes: [...DEFAULT_LAUNDRY_PRESETS],
-                laundryTypesByDept: {
-                    HK: [...DEFAULT_LAUNDRY_PRESETS],
-                    FB: ['ผ้าเช็ดปาก', 'ผ้าปูโต๊ะ', 'ผ้าเช็ดมือ'],
-                    FO: ['ผ้าเช็ดทำความสะอาด', 'ผ้าคลุมเคาน์เตอร์'],
-                    SPA: ['ผ้าเช็ดตัวสปา', 'เสื้อคลุมสปา', 'ผ้าปูเตียงสปา']
-                }
-            };
+        function setSyncStatus(text, tone = 'text-emerald-600') {
+            const el = document.getElementById('sync-status-text');
+            if (!el) return;
+            el.textContent = text;
+            el.className = `text-[11px] font-semibold ${tone}`;
         }
 
         function saveState() {
             localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
             if (supabaseClient) {
+                setSyncStatus('กำลังซิงค์...', 'text-amber-600');
                 supabaseClient
                     .from('app_state')
                     .upsert({ id: SUPABASE_ROW_ID, data: state, updated_at: new Date().toISOString() })
                     .then(({ error }) => {
                         if (error) {
                             console.error('Supabase save error:', error);
+                            setSyncStatus('ซิงค์ไม่สำเร็จ', 'text-rose-600');
                             showToast('บันทึกขึ้นออนไลน์ไม่สำเร็จ (เช็กตาราง app_state ใน Supabase)', 'warning');
+                        } else {
+                            const now = new Date().toTimeString().slice(0, 5);
+                            setSyncStatus(`ซิงค์แล้ว ${now}`, 'text-emerald-600');
                         }
                     });
             }
         }
 
-        async function loadStateFromSupabase() {
-            if (!supabaseClient) return;
+        async function loadStateFromSupabase({ showOverlay = false, label = 'กำลังซิงค์ข้อมูล...' } = {}) {
+            if (!supabaseClient) return false;
+            if (showOverlay) setLoadingVisible(true, label);
+            setSyncStatus('กำลังซิงค์...', 'text-amber-600');
             try {
                 const { data, error } = await supabaseClient
                     .from('app_state')
@@ -465,11 +507,47 @@
                         laundryTypesByDept: parsed.laundryTypesByDept || state.laundryTypesByDept
                     };
                     localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+                    const now = new Date().toTimeString().slice(0, 5);
+                    setSyncStatus(`ซิงค์แล้ว ${now}`, 'text-emerald-600');
                     if (currentUser) renderView();
                 }
+                return true;
             } catch (e) {
                 console.error('Supabase load error:', e);
+                setSyncStatus('ออฟไลน์/ผิดพลาด', 'text-rose-600');
+                return false;
+            } finally {
+                if (showOverlay) setLoadingVisible(false);
             }
+        }
+
+        async function syncNow() {
+            const ok = await loadStateFromSupabase({ showOverlay: true, label: 'กำลังซิงค์ข้อมูล...' });
+            if (ok) showToast('ซิงค์ข้อมูลล่าสุดแล้ว');
+            else showToast('ไม่สามารถซิงค์กับ Supabase ได้', 'warning');
+        }
+
+        function loadRememberedCredentials() {
+            try {
+                const raw = localStorage.getItem(REMEMBER_CRED_KEY);
+                if (!raw) return;
+                const saved = JSON.parse(raw);
+                if (saved && saved.loginId) {
+                    document.getElementById('login-id').value = saved.loginId;
+                    document.getElementById('login-password').value = saved.password || '';
+                    document.getElementById('remember-password').checked = true;
+                }
+            } catch (e) {}
+        }
+
+        function saveRememberedCredentials(loginId, password, remember) {
+            try {
+                if (remember) {
+                    localStorage.setItem(REMEMBER_CRED_KEY, JSON.stringify({ loginId, password }));
+                } else {
+                    localStorage.removeItem(REMEMBER_CRED_KEY);
+                }
+            } catch (e) {}
         }
 
         function showToast(msg, type = 'success') {
@@ -497,14 +575,6 @@
         function openModal(id) { const m = document.getElementById(id); m.classList.remove('hidden'); m.classList.add('flex'); }
         function closeModal(id) { const m = document.getElementById(id); m.classList.add('hidden'); m.classList.remove('flex'); }
 
-        function switchAuthTab(tab) {
-            const isLogin = tab === 'login';
-            document.getElementById('login-form').classList.toggle('hidden', !isLogin);
-            document.getElementById('register-form').classList.toggle('hidden', isLogin);
-            document.getElementById('tab-login').className = isLogin ? 'py-2 rounded-lg bg-white text-slate-900 shadow-sm' : 'py-2 rounded-lg text-slate-500';
-            document.getElementById('tab-register').className = !isLogin ? 'py-2 rounded-lg bg-white text-slate-900 shadow-sm' : 'py-2 rounded-lg text-slate-500';
-        }
-
         function enterApp(user) {
             currentUser = user;
             document.getElementById('auth-screen').classList.add('hidden');
@@ -514,6 +584,10 @@
             const isAdmin = user.role === 'admin';
             document.getElementById('role-badge').textContent = isAdmin ? 'ADMIN' : 'USER';
             document.getElementById('role-badge').className = `text-[11px] font-semibold ${isAdmin ? 'text-brand-600' : 'text-emerald-600'}`;
+            if (window.innerWidth < 1024) {
+                document.getElementById('nav-menu').classList.add('hidden');
+                document.getElementById('sidebar-footer').classList.add('hidden');
+            }
             setView('dashboard');
         }
 
@@ -521,32 +595,40 @@
             currentUser = null;
             document.getElementById('app-shell').classList.add('hidden');
             document.getElementById('auth-screen').classList.remove('hidden');
+            loadRememberedCredentials();
         }
 
-        function toggleMobileNav() { document.getElementById('nav-menu').classList.toggle('hidden'); }
+        function toggleMobileNav() {
+            const nav = document.getElementById('nav-menu');
+            const footer = document.getElementById('sidebar-footer');
+            const willOpen = nav.classList.contains('hidden');
+            nav.classList.toggle('hidden', !willOpen);
+            footer.classList.toggle('hidden', !willOpen);
+        }
 
-        document.getElementById('login-form').addEventListener('submit', (e) => {
+        document.getElementById('login-form').addEventListener('submit', async (e) => {
             e.preventDefault();
+            const submitBtn = document.getElementById('login-submit-btn');
             const loginId = document.getElementById('login-id').value.trim().toLowerCase();
             const pw = document.getElementById('login-password').value;
-            const user = state.users.find(u => String(u.loginId || u.email || '').toLowerCase() === loginId && u.password === pw);
-            if (!user) return showToast('ไอดีหรือรหัสผ่านไม่ถูกต้อง', 'error');
-            enterApp(user);
-        });
+            const remember = Boolean(document.getElementById('remember-password')?.checked);
 
-        document.getElementById('register-form').addEventListener('submit', (e) => {
-            e.preventDefault();
-            const name = document.getElementById('reg-name').value.trim();
-            const dept = document.getElementById('reg-dept').value.trim() || 'ทั่วไป';
-            const loginId = document.getElementById('reg-id').value.trim().toLowerCase();
-            const password = document.getElementById('reg-password').value;
-            if (state.users.some(u => String(u.loginId || u.email || '').toLowerCase() === loginId)) return showToast('ไอดีนี้ถูกใช้งานแล้ว', 'warning');
-            const role = state.users.length === 0 ? 'admin' : 'user';
-            const newUser = { id: 'u-' + Date.now(), name, dept, loginId, password, role };
-            state.users.push(newUser);
-            saveState();
-            enterApp(newUser);
-            showToast(`ลงทะเบียนสำเร็จ (${role === 'admin' ? 'แอดมิน' : 'ผู้เบิก'})`);
+            submitBtn.disabled = true;
+            setLoadingVisible(true, 'กำลังเข้าสู่ระบบ...');
+            try {
+                await loadStateFromSupabase({ showOverlay: false });
+                const user = state.users.find(u => String(u.loginId || u.email || '').toLowerCase() === loginId && String(u.password || '') === pw);
+                if (!user) {
+                    showToast('ไอดีหรือรหัสผ่านไม่ถูกต้อง', 'error');
+                    return;
+                }
+                saveRememberedCredentials(loginId, pw, remember);
+                enterApp(user);
+                showToast(`ยินดีต้อนรับ ${user.name}`);
+            } finally {
+                submitBtn.disabled = false;
+                setLoadingVisible(false);
+            }
         });
 
         function setView(view) {
@@ -555,6 +637,10 @@
                 const active = btn.dataset.nav === view;
                 btn.className = `nav-btn w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-sm font-medium ${active ? 'bg-brand-50 text-brand-700 font-semibold' : 'text-slate-600 hover:bg-slate-50'}`;
             });
+            if (window.innerWidth < 1024) {
+                document.getElementById('nav-menu').classList.add('hidden');
+                document.getElementById('sidebar-footer').classList.add('hidden');
+            }
             renderView();
         }
 
@@ -1058,7 +1144,8 @@
         }
 
         lucide.createIcons();
-        loadStateFromSupabase();
+        loadRememberedCredentials();
+        loadStateFromSupabase({ showOverlay: false });
     </script>
 </body>
 </html>
