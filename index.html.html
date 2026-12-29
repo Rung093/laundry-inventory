@@ -1,0 +1,1096 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ระบบรับ-เบิกของ และนับส่งผ้ารายวัน</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: { sans: ['Noto Sans Thai', 'Inter', 'sans-serif'] },
+                    colors: { brand: { 50: '#eff6ff', 500: '#3b82f6', 600: '#2563eb', 700: '#1d4ed8' } }
+                }
+            }
+        };
+    </script>
+    <style>
+        .fade-in { animation: fadeIn 0.2s ease-out; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-900 min-h-screen">
+
+    <!-- Toast Notification -->
+    <div id="toast" class="fixed top-4 right-4 z-[100] hidden items-center gap-2 px-4 py-3 rounded-xl shadow-lg text-sm font-medium text-white transition-all"></div>
+
+    <!-- Confirm Modal -->
+    <div id="confirm-modal" class="fixed inset-0 z-[95] hidden items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
+        <div class="bg-white rounded-2xl shadow-xl max-w-sm w-full p-6 fade-in space-y-4">
+            <h3 id="confirm-title" class="text-lg font-bold text-slate-900">ยืนยันการทำรายการ</h3>
+            <p id="confirm-message" class="text-sm text-slate-600"></p>
+            <div class="flex justify-end gap-2 pt-2">
+                <button type="button" id="confirm-cancel-btn" class="px-4 py-2 text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-xl">ยกเลิก</button>
+                <button type="button" id="confirm-ok-btn" class="px-4 py-2 text-sm font-semibold text-white bg-rose-600 hover:bg-rose-700 rounded-xl">ยืนยัน</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Auth Screen -->
+    <div id="auth-screen" class="min-h-screen flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl shadow-xl border border-slate-100 max-w-md w-full p-7 space-y-6 fade-in">
+            <div class="text-center space-y-1">
+                <div class="w-12 h-12 rounded-2xl bg-brand-600 text-white flex items-center justify-center mx-auto shadow-md">
+                    <i data-lucide="package-check" class="w-6 h-6"></i>
+                </div>
+                <h1 class="text-2xl font-bold text-slate-900 pt-2">ระบบรับ-เบิกของ</h1>
+                <p class="text-xs text-slate-500">จัดการสต็อก คำขอเบิก และนับส่งผ้ารายวัน</p>
+            </div>
+
+            <div class="grid grid-cols-2 bg-slate-100 p-1 rounded-xl text-sm font-semibold">
+                <button type="button" id="tab-login" onclick="switchAuthTab('login')" class="py-2 rounded-lg bg-white text-slate-900 shadow-sm transition">เข้าสู่ระบบ</button>
+                <button type="button" id="tab-register" onclick="switchAuthTab('register')" class="py-2 rounded-lg text-slate-500 hover:text-slate-900 transition">ลงทะเบียนใหม่</button>
+            </div>
+
+            <form id="login-form" class="space-y-3.5">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">ไอดี (ID)</label>
+                    <input type="text" id="login-id" required placeholder="กรอกไอดีผู้ใช้งาน" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:border-brand-500 outline-none text-sm">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">รหัสผ่าน</label>
+                    <input type="password" id="login-password" required placeholder="••••••••" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:border-brand-500 outline-none text-sm">
+                </div>
+                <button type="submit" class="w-full py-2.5 bg-brand-600 hover:bg-brand-700 text-white font-semibold rounded-xl shadow-sm transition">เข้าสู่ระบบ</button>
+            </form>
+
+            <form id="register-form" class="space-y-3.5 hidden">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">ชื่อ-นามสกุล</label>
+                    <input type="text" id="reg-name" required placeholder="กรอกชื่อ-นามสกุล" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:border-brand-500 outline-none text-sm">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">แผนก</label>
+                    <input type="text" id="reg-dept" placeholder="ซักรีด / แม่บ้าน" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:border-brand-500 outline-none text-sm">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">ไอดี (ID)</label>
+                    <input type="text" id="reg-id" required placeholder="กรอกไอดีผู้ใช้งาน" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:border-brand-500 outline-none text-sm">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">รหัสผ่าน</label>
+                    <input type="password" id="reg-password" required minlength="4" placeholder="อย่างน้อย 4 ตัวอักษร" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:border-brand-500 outline-none text-sm">
+                </div>
+                <button type="submit" class="w-full py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-xl shadow-sm transition">สมัครสมาชิก</button>
+            </form>
+
+            <div class="pt-3 border-t border-slate-100 space-y-2">
+                <p class="text-[11px] text-center text-slate-400">ทดลองใช้งานด่วน (บัญชีแรกที่ลงทะเบียนจะได้สิทธิ์แอดมิน)</p>
+                <div class="grid grid-cols-2 gap-2">
+                    <button type="button" id="quick-admin-btn" onclick="quickLogin('admin')" class="py-2 text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-white rounded-xl transition">แอดมิน (Admin)</button>
+                    <button type="button" id="quick-user-btn" onclick="quickLogin('user')" class="py-2 text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl transition">ผู้เบิก (User)</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main App -->
+    <div id="app-shell" class="hidden min-h-screen flex flex-col lg:flex-row">
+        <!-- Sidebar -->
+        <aside class="w-full lg:w-64 bg-white border-b lg:border-b-0 lg:border-r border-slate-200 flex flex-col justify-between shrink-0">
+            <div>
+                <div class="p-4 flex items-center justify-between border-b border-slate-100">
+                    <div class="flex items-center gap-2.5">
+                        <div class="w-9 h-9 rounded-xl bg-brand-600 text-white flex items-center justify-center">
+                            <i data-lucide="package-check" class="w-5 h-5"></i>
+                        </div>
+                        <div>
+                            <div class="text-sm font-bold text-slate-900">รับ-เบิกของ</div>
+                            <div id="role-badge" class="text-[11px] font-semibold text-brand-600">ADMIN</div>
+                        </div>
+                    </div>
+                    <button type="button" onclick="toggleMobileNav()" class="lg:hidden p-2 rounded-lg text-slate-500 hover:bg-slate-100">
+                        <i data-lucide="menu" class="w-5 h-5"></i>
+                    </button>
+                </div>
+
+                <nav id="nav-menu" class="p-3 space-y-1 hidden lg:block">
+                    <button type="button" data-nav="dashboard" onclick="setView('dashboard')" class="nav-btn w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-50">
+                        <i data-lucide="layout-dashboard" class="w-4 h-4"></i> ภาพรวม
+                    </button>
+                    <button type="button" data-nav="inventory" onclick="setView('inventory')" class="nav-btn w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-50">
+                        <i data-lucide="boxes" class="w-4 h-4"></i> สต็อกสินค้า
+                    </button>
+                    <button type="button" data-nav="transactions" onclick="setView('transactions')" class="nav-btn w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-50">
+                        <i data-lucide="history" class="w-4 h-4"></i> ประวัติรับ-เบิก
+                    </button>
+                    <button type="button" data-nav="laundry" onclick="setView('laundry')" class="nav-btn w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-50">
+                        <i data-lucide="shirt" class="w-4 h-4"></i> นับส่งผ้ารายวัน
+                    </button>
+                </nav>
+            </div>
+
+            <div class="p-3 border-t border-slate-100 space-y-2">
+                <div class="px-3 py-2 rounded-xl bg-slate-50">
+                    <div id="user-name-display" class="text-xs font-bold text-slate-800 truncate">-</div>
+                    <div id="user-dept-display" class="text-[11px] text-slate-500 truncate">-</div>
+                </div>
+                <button type="button" id="switch-role-quick-btn" onclick="toggleRoleDemo()" class="w-full py-2 px-3 text-xs font-semibold text-indigo-600 bg-indigo-50 hover:bg-indigo-100 rounded-xl transition">
+                    สลับสิทธิ์ (ทดสอบ)
+                </button>
+                <button type="button" onclick="logout()" class="w-full py-2 px-3 text-xs font-semibold text-rose-600 hover:bg-rose-50 rounded-xl transition">
+                    ออกจากระบบ
+                </button>
+            </div>
+        </aside>
+
+        <!-- Content -->
+        <main class="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto space-y-6">
+            <header class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+                <div>
+                    <h2 id="page-title" class="text-2xl font-bold text-slate-900">ภาพรวม</h2>
+                    <p id="page-subtitle" class="text-sm text-slate-500"></p>
+                </div>
+                <div id="page-actions" class="flex flex-wrap items-center gap-2"></div>
+            </header>
+            <div id="view-content" class="space-y-6"></div>
+        </main>
+    </div>
+
+    <!-- Item Modal (Admin) -->
+    <div id="item-modal" class="fixed inset-0 z-[80] hidden items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
+        <div class="bg-white rounded-2xl shadow-xl max-w-md w-full overflow-hidden fade-in">
+            <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+                <h3 id="item-modal-title" class="text-lg font-bold text-slate-900">เพิ่มสินค้า</h3>
+                <button type="button" onclick="closeModal('item-modal')" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+            <form id="item-form" class="p-6 space-y-4">
+                <input type="hidden" id="item-id">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">ชื่อสินค้า *</label>
+                    <input type="text" id="item-name" required class="w-full px-3.5 py-2 rounded-xl border border-slate-200 focus:border-brand-500 outline-none text-sm">
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">หมวดหมู่ *</label>
+                        <select id="item-category" required class="w-full px-3.5 py-2 rounded-xl border border-slate-200 focus:border-brand-500 outline-none text-sm bg-white">
+                            <option value="ของใช้">ของใช้</option>
+                            <option value="น้ำยาซัก">น้ำยาซัก</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">หน่วยนับ</label>
+                        <input type="text" id="item-unit" placeholder="ชิ้น / แกลลอน" class="w-full px-3.5 py-2 rounded-xl border border-slate-200 focus:border-brand-500 outline-none text-sm">
+                    </div>
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">จำนวนเริ่มต้น</label>
+                        <input type="number" id="item-qty" min="0" value="0" class="w-full px-3.5 py-2 rounded-xl border border-slate-200 focus:border-brand-500 outline-none text-sm">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">แจ้งเตือนเมื่อต่ำกว่า</label>
+                        <input type="number" id="item-min" min="0" value="5" class="w-full px-3.5 py-2 rounded-xl border border-slate-200 focus:border-brand-500 outline-none text-sm">
+                    </div>
+                </div>
+                <div class="flex justify-end gap-2 pt-2">
+                    <button type="button" onclick="closeModal('item-modal')" class="px-4 py-2 text-sm font-medium text-slate-700 bg-slate-100 rounded-xl">ยกเลิก</button>
+                    <button type="submit" class="px-5 py-2 text-sm font-semibold text-white bg-brand-600 hover:bg-brand-700 rounded-xl">บันทึก</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Stock In Modal (Admin) -->
+    <div id="stockin-modal" class="fixed inset-0 z-[80] hidden items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
+        <div class="bg-white rounded-2xl shadow-xl max-w-md w-full overflow-hidden fade-in">
+            <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+                <h3 class="text-lg font-bold text-slate-900">รับของเข้าสต็อก</h3>
+                <button type="button" onclick="closeModal('stockin-modal')" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+            <form id="stockin-form" class="p-6 space-y-4">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">สินค้า *</label>
+                    <select id="stockin-item" required class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm bg-white"></select>
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">จำนวน *</label>
+                        <input type="number" id="stockin-qty" min="1" required value="1" class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">วันที่รับ *</label>
+                        <input type="date" id="stockin-date" required class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">หมายเหตุ</label>
+                    <input type="text" id="stockin-note" class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm">
+                </div>
+                <div class="flex justify-end gap-2 pt-2">
+                    <button type="button" onclick="closeModal('stockin-modal')" class="px-4 py-2 text-sm font-medium text-slate-700 bg-slate-100 rounded-xl">ยกเลิก</button>
+                    <button type="submit" class="px-5 py-2 text-sm font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-xl">บันทึกรับเข้า</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Request Modal (User / Admin) -->
+    <div id="request-modal" class="fixed inset-0 z-[80] hidden items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
+        <div class="bg-white rounded-2xl shadow-xl max-w-md w-full overflow-hidden fade-in">
+            <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+                <h3 class="text-lg font-bold text-slate-900">ลงเบิกของ</h3>
+                <button type="button" onclick="closeModal('request-modal')" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+            <form id="request-form" class="p-6 space-y-4">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">หมวดหมู่ที่ต้องการเบิก *</label>
+                    <select id="request-category" onchange="populateRequestItems()" class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm bg-white">
+                        <option value="ALL">ทุกหมวดหมู่</option>
+                        <option value="ของใช้">ของใช้</option>
+                        <option value="น้ำยาซัก">น้ำยาซัก</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">สินค้า *</label>
+                    <select id="request-item" required class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm bg-white"></select>
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">จำนวนเบิก *</label>
+                        <input type="number" id="request-qty" min="1" required value="1" class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">วันที่เบิก *</label>
+                        <input type="date" id="request-date" required class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">เหตุผลการเบิก</label>
+                    <input type="text" id="request-note" class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm">
+                </div>
+                <div class="flex justify-end gap-2 pt-2">
+                    <button type="button" onclick="closeModal('request-modal')" class="px-4 py-2 text-sm font-medium text-slate-700 bg-slate-100 rounded-xl">ยกเลิก</button>
+                    <button type="submit" class="px-5 py-2 text-sm font-semibold text-white bg-brand-600 hover:bg-brand-700 rounded-xl">ส่งคำขอเบิก</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Laundry Send Modal -->
+    <div id="laundry-modal" class="fixed inset-0 z-[80] hidden items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
+        <div class="bg-white rounded-2xl shadow-xl max-w-md w-full overflow-hidden fade-in">
+            <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+                <h3 id="laundry-modal-title" class="text-lg font-bold text-slate-900">บันทึกส่งผ้ารายวัน</h3>
+                <button type="button" onclick="closeModal('laundry-modal')" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+            <form id="laundry-form" class="p-6 space-y-4">
+                <input type="hidden" id="laundry-id">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">แผนก *</label>
+                        <select id="laundry-dept" required class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm bg-white">
+                            <option value="HK">HK (แม่บ้าน/ห้องพัก)</option>
+                            <option value="FB">FB (อาหารและเครื่องดื่ม)</option>
+                            <option value="FO">FO (ส่วนหน้า/ต้อนรับ)</option>
+                            <option value="SPA">SPA (สปา)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">วันที่ส่ง *</label>
+                        <input type="date" id="laundry-date" required class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm">
+                    </div>
+                </div>
+                <div>
+                    <div class="flex items-center justify-between mb-1">
+                        <label class="block text-xs font-semibold text-slate-700">เลือกรายการผ้า *</label>
+                        <button type="button" id="btn-manage-laundry-types" onclick="openLaundryTypesModal()" class="hidden text-[11px] font-semibold text-indigo-600 hover:underline flex items-center gap-1">
+                            <i data-lucide="settings-2" class="w-3 h-3"></i> จัดการรายการผ้า
+                        </button>
+                    </div>
+                    <select id="laundry-item-select" required class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm bg-white"></select>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">จำนวน *</label>
+                    <input type="number" id="laundry-qty" min="1" required value="1" class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">หมายเหตุ</label>
+                    <input type="text" id="laundry-note" class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm">
+                </div>
+                <div class="flex justify-end gap-2 pt-2">
+                    <button type="button" onclick="closeModal('laundry-modal')" class="px-4 py-2 text-sm font-medium text-slate-700 bg-slate-100 rounded-xl">ยกเลิก</button>
+                    <button type="submit" class="px-5 py-2 text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl">บันทึกส่งผ้า</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Manage Laundry Types Modal (Admin Only) -->
+    <div id="laundry-types-modal" class="fixed inset-0 z-[85] hidden items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
+        <div class="bg-white rounded-2xl shadow-xl max-w-md w-full overflow-hidden fade-in">
+            <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+                <h3 class="text-lg font-bold text-slate-900">จัดการตัวเลือกรายการผ้า (แอดมิน)</h3>
+                <button type="button" onclick="closeModal('laundry-types-modal')" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+            <div class="p-6 space-y-4">
+                <form id="laundry-type-form" class="flex flex-wrap sm:flex-nowrap gap-2">
+                    <select id="laundry-type-dept" class="px-3 py-2 rounded-xl border border-slate-200 bg-white text-sm font-semibold">
+                        <option value="HK">HK</option>
+                        <option value="FB">FB</option>
+                        <option value="FO">FO</option>
+                        <option value="SPA">SPA</option>
+                    </select>
+                    <input type="text" id="new-laundry-type-name" required placeholder="พิมพ์ชื่อรายการผ้า..." class="flex-1 min-w-[140px] px-3.5 py-2 rounded-xl border border-slate-200 outline-none text-sm">
+                    <button type="submit" id="btn-submit-laundry-type" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold rounded-xl whitespace-nowrap">+ เพิ่ม</button>
+                    <button type="button" id="btn-cancel-edit-laundry-type" onclick="cancelEditLaundryType()" class="hidden px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-600 text-sm font-semibold rounded-xl whitespace-nowrap">ยกเลิก</button>
+                </form>
+                <div class="flex flex-wrap gap-1.5" id="laundry-type-filter-tabs">
+                    <button type="button" data-dept="HK" onclick="setLaundryTypeManageDept('HK')" class="px-3 py-1 rounded-lg text-xs font-bold bg-indigo-600 text-white">HK</button>
+                    <button type="button" data-dept="FB" onclick="setLaundryTypeManageDept('FB')" class="px-3 py-1 rounded-lg text-xs font-bold bg-slate-100 text-slate-600">FB</button>
+                    <button type="button" data-dept="FO" onclick="setLaundryTypeManageDept('FO')" class="px-3 py-1 rounded-lg text-xs font-bold bg-slate-100 text-slate-600">FO</button>
+                    <button type="button" data-dept="SPA" onclick="setLaundryTypeManageDept('SPA')" class="px-3 py-1 rounded-lg text-xs font-bold bg-slate-100 text-slate-600">SPA</button>
+                </div>
+                <input type="hidden" id="edit-laundry-type-id" value="">
+                <div id="laundry-types-list" class="max-h-64 overflow-y-auto space-y-2 pr-1"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const STORAGE_KEY = 'laundry_inventory_state_v1';
+        const DEFAULT_LAUNDRY_PRESETS = ['ผ้าปูที่นอน', 'ปลอกหมอน', 'ปลอกผ้านวม', 'ผ้าเช็ดตัว', 'ผ้าเช็ดหน้า', 'ผ้าเช็ดเท้า', 'ผ้าคลุมเตียง', 'ผ้าม่าน'];
+        const LAUNDRY_DEPTS = ['HK', 'FB', 'FO', 'SPA'];
+        const DEPT_META = {
+            HK: { label: 'HK (แม่บ้าน/ห้องพัก)', badge: 'bg-indigo-50 text-indigo-700', border: 'border-indigo-200', accent: 'text-indigo-600' },
+            FB: { label: 'FB (อาหารและเครื่องดื่ม)', badge: 'bg-emerald-50 text-emerald-700', border: 'border-emerald-200', accent: 'text-emerald-600' },
+            FO: { label: 'FO (ส่วนหน้า/ต้อนรับ)', badge: 'bg-amber-50 text-amber-700', border: 'border-amber-200', accent: 'text-amber-600' },
+            SPA: { label: 'SPA (สปา)', badge: 'bg-rose-50 text-rose-700', border: 'border-rose-200', accent: 'text-rose-600' }
+        };
+        const ITEM_CATEGORIES = ['ของใช้', 'น้ำยาซัก'];
+
+        let state = loadState();
+        let currentUser = null;
+        let activeView = 'dashboard';
+        let inventoryCategoryFilter = 'ALL';
+        let laundryDateFilter = getTodayStr();
+        let laundryDeptFilter = 'ALL';
+        let laundrySummaryMode = 'daily';
+        let laundryMonthFilter = getTodayStr().slice(0, 7);
+        let laundryTypeManageDept = 'HK';
+
+        function getTodayStr() {
+            return new Date().toISOString().slice(0, 10);
+        }
+
+        function escapeHtml(str) {
+            return String(str || '')
+                .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+        }
+
+        function normalizeCategory(cat) {
+            return ITEM_CATEGORIES.includes(cat) ? cat : 'ของใช้';
+        }
+
+        function loadState() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    if (!parsed.laundryTypesByDept) {
+                        const base = Array.isArray(parsed.laundryTypes) && parsed.laundryTypes.length
+                            ? parsed.laundryTypes
+                            : DEFAULT_LAUNDRY_PRESETS;
+                        parsed.laundryTypesByDept = {
+                            HK: [...base],
+                            FB: ['ผ้าเช็ดปาก', 'ผ้าปูโต๊ะ', 'ผ้าเช็ดมือ'],
+                            FO: ['ผ้าเช็ดทำความสะอาด', 'ผ้าคลุมเคาน์เตอร์'],
+                            SPA: ['ผ้าเช็ดตัวสปา', 'เสื้อคลุมสปา', 'ผ้าปูเตียงสปา']
+                        };
+                    }
+                    if (Array.isArray(parsed.items)) {
+                        parsed.items = parsed.items.map(it => ({ ...it, category: normalizeCategory(it.category) }));
+                    }
+                    parsed.users = Array.isArray(parsed.users) ? parsed.users : [];
+                    return parsed;
+                }
+            } catch (e) {}
+            return {
+                users: [],
+                items: [],
+                transactions: [],
+                laundry: [],
+                laundryTypes: [...DEFAULT_LAUNDRY_PRESETS],
+                laundryTypesByDept: {
+                    HK: [...DEFAULT_LAUNDRY_PRESETS],
+                    FB: ['ผ้าเช็ดปาก', 'ผ้าปูโต๊ะ', 'ผ้าเช็ดมือ'],
+                    FO: ['ผ้าเช็ดทำความสะอาด', 'ผ้าคลุมเคาน์เตอร์'],
+                    SPA: ['ผ้าเช็ดตัวสปา', 'เสื้อคลุมสปา', 'ผ้าปูเตียงสปา']
+                }
+            };
+        }
+
+        function saveState() {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        }
+
+        function showToast(msg, type = 'success') {
+            const el = document.getElementById('toast');
+            const colors = { success: 'bg-emerald-600', warning: 'bg-amber-600', error: 'bg-rose-600' };
+            el.className = `fixed top-4 right-4 z-[100] flex items-center gap-2 px-4 py-3 rounded-xl shadow-lg text-sm font-medium text-white ${colors[type] || colors.success}`;
+            el.textContent = msg;
+            el.classList.remove('hidden');
+            clearTimeout(window._toastTimer);
+            window._toastTimer = setTimeout(() => el.classList.add('hidden'), 2600);
+        }
+
+        function showConfirm(title, message, onOk) {
+            document.getElementById('confirm-title').textContent = title;
+            document.getElementById('confirm-message').textContent = message;
+            const modal = document.getElementById('confirm-modal');
+            modal.classList.remove('hidden'); modal.classList.add('flex');
+            const okBtn = document.getElementById('confirm-ok-btn');
+            const cancelBtn = document.getElementById('confirm-cancel-btn');
+            const cleanup = () => { modal.classList.add('hidden'); modal.classList.remove('flex'); };
+            okBtn.onclick = () => { cleanup(); onOk(); };
+            cancelBtn.onclick = cleanup;
+        }
+
+        function openModal(id) { const m = document.getElementById(id); m.classList.remove('hidden'); m.classList.add('flex'); }
+        function closeModal(id) { const m = document.getElementById(id); m.classList.add('hidden'); m.classList.remove('flex'); }
+
+        function switchAuthTab(tab) {
+            const isLogin = tab === 'login';
+            document.getElementById('login-form').classList.toggle('hidden', !isLogin);
+            document.getElementById('register-form').classList.toggle('hidden', isLogin);
+            document.getElementById('tab-login').className = isLogin ? 'py-2 rounded-lg bg-white text-slate-900 shadow-sm' : 'py-2 rounded-lg text-slate-500';
+            document.getElementById('tab-register').className = !isLogin ? 'py-2 rounded-lg bg-white text-slate-900 shadow-sm' : 'py-2 rounded-lg text-slate-500';
+        }
+
+        function enterApp(user) {
+            currentUser = user;
+            document.getElementById('auth-screen').classList.add('hidden');
+            document.getElementById('app-shell').classList.remove('hidden');
+            document.getElementById('user-name-display').textContent = user.name;
+            document.getElementById('user-dept-display').textContent = user.dept || '-';
+            const isAdmin = user.role === 'admin';
+            document.getElementById('role-badge').textContent = isAdmin ? 'ADMIN' : 'USER';
+            document.getElementById('role-badge').className = `text-[11px] font-semibold ${isAdmin ? 'text-brand-600' : 'text-emerald-600'}`;
+            setView('dashboard');
+        }
+
+        function logout() {
+            currentUser = null;
+            document.getElementById('app-shell').classList.add('hidden');
+            document.getElementById('auth-screen').classList.remove('hidden');
+        }
+
+        function quickLogin(role) {
+            const found = state.users.find(u => u.role === role);
+            if (found) {
+                enterApp(found);
+            } else {
+                enterApp({ id: 'demo-' + role, name: role === 'admin' ? 'ผู้ดูแลระบบ (ทดสอบ)' : 'ผู้เบิกของ (ทดสอบ)', dept: role === 'admin' ? 'ผู้ดูแลระบบ' : 'ทั่วไป', role });
+            }
+        }
+
+        function toggleRoleDemo() {
+            if (!currentUser) return;
+            const nextRole = currentUser.role === 'admin' ? 'user' : 'admin';
+            const target = state.users.find(u => u.role === nextRole) || { ...currentUser, role: nextRole };
+            enterApp(target);
+            showToast(`สลับเป็นสิทธิ์ ${nextRole === 'admin' ? 'แอดมิน' : 'ผู้เบิก'}`);
+        }
+
+        function toggleMobileNav() {
+            document.getElementById('nav-menu').classList.toggle('hidden');
+        }
+
+        document.getElementById('login-form').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const loginId = document.getElementById('login-id').value.trim().toLowerCase();
+            const pw = document.getElementById('login-password').value;
+            const user = state.users.find(u => String(u.loginId || u.email || '').toLowerCase() === loginId && u.password === pw);
+            if (!user) return showToast('ไอดีหรือรหัสผ่านไม่ถูกต้อง', 'error');
+            enterApp(user);
+        });
+
+        document.getElementById('register-form').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const name = document.getElementById('reg-name').value.trim();
+            const dept = document.getElementById('reg-dept').value.trim() || 'ทั่วไป';
+            const loginId = document.getElementById('reg-id').value.trim().toLowerCase();
+            const password = document.getElementById('reg-password').value;
+            if (state.users.some(u => String(u.loginId || u.email || '').toLowerCase() === loginId)) return showToast('ไอดีนี้ถูกใช้งานแล้ว', 'warning');
+            const role = state.users.length === 0 ? 'admin' : 'user';
+            const newUser = { id: 'u-' + Date.now(), name, dept, loginId, password, role };
+            state.users.push(newUser);
+            saveState();
+            enterApp(newUser);
+            showToast(`ลงทะเบียนสำเร็จ (${role === 'admin' ? 'แอดมิน' : 'ผู้เบิก'})`);
+        });
+
+        function setView(view) {
+            activeView = view;
+            document.querySelectorAll('.nav-btn').forEach(btn => {
+                const active = btn.dataset.nav === view;
+                btn.className = `nav-btn w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-sm font-medium ${active ? 'bg-brand-50 text-brand-700 font-semibold' : 'text-slate-600 hover:bg-slate-50'}`;
+            });
+            renderView();
+        }
+
+        function renderView() {
+            if (!currentUser) return;
+            const isAdmin = currentUser.role === 'admin';
+            const titleEl = document.getElementById('page-title');
+            const subEl = document.getElementById('page-subtitle');
+            const actionsEl = document.getElementById('page-actions');
+            const contentEl = document.getElementById('view-content');
+
+            if (activeView === 'dashboard') {
+                titleEl.textContent = 'ภาพรวม';
+                subEl.textContent = 'สรุปสถานะสต็อกและคำขอเบิก';
+                actionsEl.innerHTML = `<button onclick="openRequestModal()" class="px-4 py-2 bg-brand-600 text-white text-sm font-semibold rounded-xl">+ ลงเบิกของ</button>`;
+                const lowCount = state.items.filter(i => i.quantity <= i.minQty).length;
+                const pendingCount = state.transactions.filter(t => t.type === 'OUT' && t.status === 'PENDING').length;
+                contentEl.innerHTML = `
+                    <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                        <div class="bg-white p-5 rounded-2xl border border-slate-100"><div class="text-xs text-slate-500">รายการสินค้า</div><div class="text-2xl font-bold mt-1">${state.items.length}</div></div>
+                        <div class="bg-white p-5 rounded-2xl border border-slate-100"><div class="text-xs text-slate-500">ใกล้หมด</div><div class="text-2xl font-bold text-rose-600 mt-1">${lowCount}</div></div>
+                        <div class="bg-white p-5 rounded-2xl border border-slate-100"><div class="text-xs text-slate-500">รออนุมัติเบิก</div><div class="text-2xl font-bold text-amber-600 mt-1">${pendingCount}</div></div>
+                        <div class="bg-white p-5 rounded-2xl border border-slate-100"><div class="text-xs text-slate-500">ส่งผ้าวันนี้</div><div class="text-2xl font-bold text-indigo-600 mt-1">${state.laundry.filter(l => l.date === getTodayStr()).reduce((s, l) => s + Number(l.quantity || 0), 0)}</div></div>
+                    </div>`;
+            } else if (activeView === 'inventory') {
+                titleEl.textContent = 'สต็อกสินค้า';
+                subEl.textContent = isAdmin ? 'เพิ่ม แก้ไข รับเข้า และลบสินค้า' : 'ตรวจสอบจำนวนคงเหลือและลงเบิกของ';
+                actionsEl.innerHTML = `
+                    <button onclick="openRequestModal()" class="px-4 py-2 bg-brand-600 text-white text-sm font-semibold rounded-xl">ลงเบิกของ</button>
+                    ${isAdmin ? `
+                        <button onclick="openStockInModal()" class="px-4 py-2 bg-emerald-600 text-white text-sm font-semibold rounded-xl">+ รับเข้า</button>
+                        <button onclick="openItemModal()" class="px-4 py-2 bg-slate-900 text-white text-sm font-semibold rounded-xl">+ เพิ่มสินค้า</button>
+                        <button onclick="clearAllItems()" class="px-3.5 py-2 bg-rose-50 text-rose-600 text-sm font-semibold rounded-xl">ล้างทั้งหมด</button>
+                    ` : ''}
+                `;
+                const filteredItems = inventoryCategoryFilter === 'ALL'
+                    ? state.items
+                    : state.items.filter(i => normalizeCategory(i.category) === inventoryCategoryFilter);
+                contentEl.innerHTML = `
+                    <div class="flex flex-wrap items-center gap-2 bg-white p-3.5 rounded-2xl border border-slate-100">
+                        <button type="button" onclick="inventoryCategoryFilter='ALL';renderView();" class="px-3 py-1.5 rounded-xl text-xs font-bold ${inventoryCategoryFilter === 'ALL' ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-600'}">ทั้งหมด (${state.items.length})</button>
+                        ${ITEM_CATEGORIES.map(cat => {
+                            const count = state.items.filter(i => normalizeCategory(i.category) === cat).length;
+                            return `<button type="button" onclick="inventoryCategoryFilter='${cat}';renderView();" class="px-3 py-1.5 rounded-xl text-xs font-bold ${inventoryCategoryFilter === cat ? 'bg-brand-600 text-white' : 'bg-slate-100 text-slate-600'}">${cat} (${count})</button>`;
+                        }).join('')}
+                    </div>
+                    <div class="bg-white rounded-2xl border border-slate-100 overflow-x-auto">
+                        <table class="w-full text-sm text-left">
+                            <thead class="bg-slate-50 text-slate-500 text-xs">
+                                <tr><th class="p-3.5">สินค้า</th><th class="p-3.5">หมวดหมู่</th><th class="p-3.5 text-right">คงเหลือ</th><th class="p-3.5 text-right">จัดการ</th></tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-100">
+                                ${filteredItems.length === 0 ? '<tr><td colspan="4" class="p-8 text-center text-slate-400">ยังไม่มีรายการสินค้า</td></tr>' : filteredItems.map(it => {
+                                    const cat = normalizeCategory(it.category);
+                                    return `
+                                    <tr>
+                                        <td class="p-3.5 font-semibold">${escapeHtml(it.name)}</td>
+                                        <td class="p-3.5"><span class="px-2 py-0.5 text-xs font-semibold rounded-lg ${cat === 'น้ำยาซัก' ? 'bg-sky-50 text-sky-700' : 'bg-amber-50 text-amber-700'}">${escapeHtml(cat)}</span></td>
+                                        <td class="p-3.5 text-right font-bold ${it.quantity <= it.minQty ? 'text-rose-600' : 'text-slate-900'}">${it.quantity} ${escapeHtml(it.unit || '')}</td>
+                                        <td class="p-3.5 text-right space-x-1 whitespace-nowrap">
+                                            <button onclick="openRequestModal('${it.id}')" class="px-2.5 py-1 text-xs bg-brand-600 text-white rounded-lg">เบิก</button>
+                                            ${isAdmin ? `
+                                                <button onclick="openItemModal('${it.id}')" class="px-2.5 py-1 text-xs bg-brand-50 text-brand-700 rounded-lg">แก้ไข</button>
+                                                <button onclick="deleteItem('${it.id}')" class="px-2.5 py-1 text-xs bg-rose-50 text-rose-600 rounded-lg">ลบ</button>
+                                            ` : ''}
+                                        </td>
+                                    </tr>`;
+                                }).join('')}
+                            </tbody>
+                        </table>
+                    </div>`;
+            } else if (activeView === 'transactions') {
+                titleEl.textContent = 'ประวัติรับ-เบิก';
+                subEl.textContent = 'รายการรับเข้าและคำขอเบิกของ';
+                actionsEl.innerHTML = isAdmin
+                    ? `<button type="button" onclick="exportTransactionsCsv()" class="px-4 py-2 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-sm font-semibold rounded-xl">ดาวน์โหลด CSV</button>`
+                    : '';
+                const rows = isAdmin ? state.transactions : state.transactions.filter(t => t.userId === currentUser.id);
+                contentEl.innerHTML = `
+                    <div class="bg-white rounded-2xl border border-slate-100 overflow-x-auto">
+                        <table class="w-full text-sm text-left">
+                            <thead class="bg-slate-50 text-slate-500 text-xs">
+                                <tr><th class="p-3.5">วันที่</th><th class="p-3.5">ประเภท</th><th class="p-3.5">สินค้า</th><th class="p-3.5">หมวดหมู่</th><th class="p-3.5 text-right">จำนวน</th><th class="p-3.5">ผู้ทำรายการ</th><th class="p-3.5">สถานะ</th></tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-100">
+                                ${rows.length === 0 ? '<tr><td colspan="7" class="p-8 text-center text-slate-400">ยังไม่มีประวัติ</td></tr>' : rows.map(t => `
+                                    <tr>
+                                        <td class="p-3.5">${escapeHtml(t.date)}</td>
+                                        <td class="p-3.5 font-semibold ${t.type === 'IN' ? 'text-emerald-600' : 'text-brand-600'}">${t.type === 'IN' ? 'รับเข้า' : 'เบิกออก'}</td>
+                                        <td class="p-3.5">${escapeHtml(t.itemName)}</td>
+                                        <td class="p-3.5 text-slate-500">${escapeHtml(normalizeCategory(t.category))}</td>
+                                        <td class="p-3.5 text-right font-bold">${t.quantity}</td>
+                                        <td class="p-3.5 text-slate-600">${escapeHtml(t.userName)}</td>
+                                        <td class="p-3.5">
+                                            ${t.type === 'OUT' && t.status === 'PENDING' && isAdmin ? `
+                                                <button onclick="approveTx('${t.id}')" class="px-2 py-1 text-xs bg-emerald-600 text-white rounded-lg">อนุมัติ</button>
+                                                <button onclick="rejectTx('${t.id}')" class="px-2 py-1 text-xs bg-rose-100 text-rose-700 rounded-lg">ปฏิเสธ</button>
+                                            ` : `<span class="text-xs font-semibold">${escapeHtml(t.status)}</span>`}
+                                        </td>
+                                    </tr>
+                                `).join('')}
+                            </tbody>
+                        </table>
+                    </div>`;
+            } else if (activeView === 'laundry') {
+                titleEl.textContent = 'นับส่งผ้ารายวัน';
+                subEl.textContent = 'แยกสรุปยอดผ้าส่งรายวันและรายเดือนของแต่ละแผนก HK, FB, FO, SPA';
+                actionsEl.innerHTML = `
+                    ${isAdmin ? `<button type="button" onclick="exportLaundryCsv()" class="px-4 py-2 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-sm font-semibold rounded-xl">ดาวน์โหลดย้อนหลัง (CSV)</button>` : ''}
+                    ${isAdmin ? `<button onclick="openLaundryTypesModal()" class="px-4 py-2 bg-white border border-slate-200 text-slate-700 text-sm font-semibold rounded-xl">จัดการรายการผ้า</button>` : ''}
+                    <button onclick="openLaundryModal()" class="px-4 py-2 bg-indigo-600 text-white text-sm font-semibold rounded-xl">+ บันทึกส่งผ้า</button>
+                `;
+                const periodRows = laundrySummaryMode === 'monthly'
+                    ? state.laundry.filter(l => String(l.date || '').startsWith(laundryMonthFilter || getTodayStr().slice(0, 7)))
+                    : (laundryDateFilter ? state.laundry.filter(l => l.date === laundryDateFilter) : state.laundry);
+
+                const deptSections = LAUNDRY_DEPTS.map(dept => {
+                    const meta = DEPT_META[dept];
+                    const rows = periodRows.filter(l => (l.dept || 'HK') === dept);
+                    const totalQty = rows.reduce((s, l) => s + Number(l.quantity || 0), 0);
+                    const typeMap = new Map();
+                    rows.forEach(l => {
+                        const name = l.itemName || 'ไม่ระบุชนิด';
+                        typeMap.set(name, (typeMap.get(name) || 0) + Number(l.quantity || 0));
+                    });
+                    const types = Array.from(typeMap.entries()).sort((a, b) => b[1] - a[1]);
+                    return { dept, meta, rows, totalQty, types };
+                });
+
+                const tableRows = laundryDeptFilter === 'ALL'
+                    ? periodRows
+                    : periodRows.filter(l => (l.dept || 'HK') === laundryDeptFilter);
+                const tableTotalQty = tableRows.reduce((s, l) => s + Number(l.quantity || 0), 0);
+
+                contentEl.innerHTML = `
+                    <div class="bg-white p-4 rounded-2xl border border-slate-100 flex flex-wrap items-center justify-between gap-3">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <div class="inline-flex bg-slate-100 p-1 rounded-xl text-xs font-semibold">
+                                <button type="button" onclick="laundrySummaryMode='daily';renderView();" class="px-3 py-1.5 rounded-lg ${laundrySummaryMode === 'daily' ? 'bg-white text-indigo-700 shadow-sm' : 'text-slate-600'}">รายวัน</button>
+                                <button type="button" onclick="laundrySummaryMode='monthly';renderView();" class="px-3 py-1.5 rounded-lg ${laundrySummaryMode === 'monthly' ? 'bg-white text-indigo-700 shadow-sm' : 'text-slate-600'}">รายเดือน</button>
+                            </div>
+                            ${laundrySummaryMode === 'monthly'
+                                ? `<input type="month" value="${escapeHtml(laundryMonthFilter)}" onchange="laundryMonthFilter=this.value||getTodayStr().slice(0,7);renderView();" class="px-3 py-1.5 rounded-xl border border-slate-200 text-sm">`
+                                : `<input type="date" value="${escapeHtml(laundryDateFilter)}" onchange="laundryDateFilter=this.value;if(this.value)laundryMonthFilter=this.value.slice(0,7);renderView();" class="px-3 py-1.5 rounded-xl border border-slate-200 text-sm">`
+                            }
+                            <button type="button" onclick="laundrySummaryMode='daily';laundryDateFilter='';renderView();" class="px-3 py-1.5 text-xs font-semibold bg-slate-100 rounded-xl">ทุกวัน</button>
+                        </div>
+                        <div class="text-xs text-slate-500">
+                            ${laundrySummaryMode === 'monthly' ? `สรุปเดือน ${escapeHtml(laundryMonthFilter)}` : `สรุปวันที่ ${escapeHtml(laundryDateFilter || 'ทั้งหมด')}`}
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        ${deptSections.map(({ dept, meta, totalQty, types }) => `
+                            <section class="bg-white rounded-2xl border ${meta.border} p-5 space-y-3.5">
+                                <div class="flex items-start justify-between gap-2">
+                                    <div>
+                                        <span class="inline-block px-2.5 py-0.5 rounded-lg text-xs font-bold ${meta.badge}">${meta.label}</span>
+                                        <div class="text-2xl font-bold text-slate-900 mt-1.5">${totalQty} <span class="text-xs font-normal text-slate-400">ชิ้น</span></div>
+                                    </div>
+                                    <button type="button" onclick="openLaundryModal(null, '${dept}')" class="px-3 py-1.5 text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-white rounded-xl">+ ส่งผ้า ${dept}</button>
+                                </div>
+                                <div class="border-t border-slate-100 pt-3 space-y-1.5">
+                                    ${types.length === 0
+                                        ? `<div class="text-xs text-slate-400 py-3 text-center">ไม่มีรายการส่งผ้าของแผนก ${dept}</div>`
+                                        : types.map(([name, qty]) => `
+                                            <div class="flex items-center justify-between text-sm px-3 py-2 rounded-xl bg-slate-50">
+                                                <span class="font-medium text-slate-700 truncate">${escapeHtml(name)}</span>
+                                                <span class="font-bold ${meta.accent} shrink-0">${qty} ชิ้น</span>
+                                            </div>
+                                        `).join('')
+                                    }
+                                </div>
+                            </section>
+                        `).join('')}
+                    </div>
+
+                    <div class="flex flex-wrap items-center justify-between gap-3 bg-white p-4 rounded-2xl border border-slate-100">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <select onchange="laundryDeptFilter=this.value;renderView();" class="px-3 py-1.5 rounded-xl border border-slate-200 text-sm bg-white">
+                                <option value="ALL" ${laundryDeptFilter === 'ALL' ? 'selected' : ''}>ตาราง: ทุกแผนก</option>
+                                ${LAUNDRY_DEPTS.map(d => `<option value="${d}" ${laundryDeptFilter === d ? 'selected' : ''}>ตาราง: ${d}</option>`).join('')}
+                            </select>
+                        </div>
+                        <div class="text-sm font-bold text-indigo-600">รวมในตาราง: ${tableTotalQty} ชิ้น</div>
+                    </div>
+
+                    <div class="bg-white rounded-2xl border border-slate-100 overflow-x-auto">
+                        <table class="w-full text-sm text-left">
+                            <thead class="bg-slate-50 text-slate-500 text-xs">
+                                <tr><th class="p-3.5">วันที่</th><th class="p-3.5">แผนก</th><th class="p-3.5">รายการผ้า</th><th class="p-3.5 text-right">จำนวน</th><th class="p-3.5">ผู้บันทึก</th><th class="p-3.5 text-right">จัดการ</th></tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-100">
+                                ${tableRows.length === 0 ? '<tr><td colspan="6" class="p-8 text-center text-slate-400">ไม่มีรายการส่งผ้า</td></tr>' : tableRows.map(l => {
+                                    const dept = l.dept || 'HK';
+                                    const meta = DEPT_META[dept] || DEPT_META.HK;
+                                    return `
+                                    <tr>
+                                        <td class="p-3.5">${escapeHtml(l.date)}</td>
+                                        <td class="p-3.5"><span class="px-2 py-0.5 text-xs font-bold rounded-lg ${meta.badge}">${escapeHtml(dept)}</span></td>
+                                        <td class="p-3.5 font-semibold">${escapeHtml(l.itemName)}</td>
+                                        <td class="p-3.5 text-right font-bold text-indigo-600">${l.quantity}</td>
+                                        <td class="p-3.5 text-slate-600">${escapeHtml(l.userName)}</td>
+                                        <td class="p-3.5 text-right space-x-1">
+                                            <button onclick="openLaundryModal('${l.id}')" class="px-2.5 py-1 text-xs bg-indigo-50 text-indigo-700 rounded-lg">แก้ไข</button>
+                                            ${isAdmin ? `<button onclick="deleteLaundry('${l.id}')" class="px-2.5 py-1 text-xs bg-rose-50 text-rose-600 rounded-lg">ลบ</button>` : ''}
+                                        </td>
+                                    </tr>`;
+                                }).join('')}
+                            </tbody>
+                        </table>
+                    </div>`;
+            }
+            lucide.createIcons();
+        }
+
+        // Inventory CRUD
+        function openItemModal(id = null) {
+            document.getElementById('item-form').reset();
+            document.getElementById('item-id').value = '';
+            document.getElementById('item-category').value = inventoryCategoryFilter !== 'ALL' ? inventoryCategoryFilter : 'ของใช้';
+            document.getElementById('item-modal-title').textContent = 'เพิ่มสินค้า';
+            if (id) {
+                const it = state.items.find(x => x.id === id);
+                if (!it) return;
+                document.getElementById('item-modal-title').textContent = 'แก้ไขสินค้า';
+                document.getElementById('item-id').value = it.id;
+                document.getElementById('item-name').value = it.name;
+                document.getElementById('item-category').value = normalizeCategory(it.category);
+                document.getElementById('item-unit').value = it.unit || '';
+                document.getElementById('item-qty').value = it.quantity;
+                document.getElementById('item-min').value = it.minQty;
+            }
+            openModal('item-modal');
+        }
+
+        document.getElementById('item-form').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const id = document.getElementById('item-id').value;
+            const payload = {
+                name: document.getElementById('item-name').value.trim(),
+                category: normalizeCategory(document.getElementById('item-category').value),
+                unit: document.getElementById('item-unit').value.trim() || 'ชิ้น',
+                quantity: Number(document.getElementById('item-qty').value || 0),
+                minQty: Number(document.getElementById('item-min').value || 0)
+            };
+            if (id) {
+                const idx = state.items.findIndex(x => x.id === id);
+                if (idx !== -1) state.items[idx] = { ...state.items[idx], ...payload };
+                showToast('แก้ไขสินค้าแล้ว');
+            } else {
+                state.items.push({ id: 'it-' + Date.now(), ...payload });
+                showToast('เพิ่มสินค้าแล้ว');
+            }
+            saveState(); closeModal('item-modal'); renderView();
+        });
+
+        function deleteItem(id) {
+            showConfirm('ลบสินค้า', 'ต้องการลบสินค้านี้ออกจากระบบใช่หรือไม่?', () => {
+                state.items = state.items.filter(x => x.id !== id);
+                saveState(); renderView(); showToast('ลบสินค้าแล้ว');
+            });
+        }
+
+        function clearAllItems() {
+            showConfirm('ล้างรายการทั้งหมด', 'ต้องการลบสินค้าและประวัติรับ-เบิกทั้งหมดใช่หรือไม่?', () => {
+                state.items = []; state.transactions = [];
+                saveState(); renderView(); showToast('ล้างข้อมูลทั้งหมดแล้ว');
+            });
+        }
+
+        function openStockInModal() {
+            const sel = document.getElementById('stockin-item');
+            sel.innerHTML = state.items.map(i => `<option value="${i.id}">${escapeHtml(i.name)} [${escapeHtml(normalizeCategory(i.category))}] (คงเหลือ ${i.quantity})</option>`).join('');
+            document.getElementById('stockin-date').value = getTodayStr();
+            openModal('stockin-modal');
+        }
+
+        document.getElementById('stockin-form').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const itemId = document.getElementById('stockin-item').value;
+            const qty = Number(document.getElementById('stockin-qty').value);
+            const date = document.getElementById('stockin-date').value;
+            const it = state.items.find(x => x.id === itemId);
+            if (!it) return;
+            it.quantity += qty;
+            state.transactions.unshift({ id: 'tx-' + Date.now(), date, type: 'IN', itemId, itemName: it.name, category: normalizeCategory(it.category), quantity: qty, userId: currentUser.id, userName: currentUser.name, status: 'APPROVED' });
+            saveState(); closeModal('stockin-modal'); renderView(); showToast('รับของเข้าสต็อกแล้ว');
+        });
+
+        function populateRequestItems(preselectId = null) {
+            const catFilter = document.getElementById('request-category')?.value || 'ALL';
+            const sel = document.getElementById('request-item');
+            const list = catFilter === 'ALL'
+                ? state.items
+                : state.items.filter(i => normalizeCategory(i.category) === catFilter);
+            sel.innerHTML = list.length
+                ? list.map(i => `<option value="${i.id}">${escapeHtml(i.name)} [${escapeHtml(normalizeCategory(i.category))}] (คงเหลือ ${i.quantity})</option>`).join('')
+                : `<option value="">ไม่มีสินค้าในหมวดนี้</option>`;
+            if (preselectId && list.some(i => i.id === preselectId)) sel.value = preselectId;
+        }
+
+        function openRequestModal(preselectId = null) {
+            const preItem = preselectId ? state.items.find(i => i.id === preselectId) : null;
+            const catSelect = document.getElementById('request-category');
+            if (preItem) {
+                catSelect.value = normalizeCategory(preItem.category);
+            } else if (inventoryCategoryFilter !== 'ALL') {
+                catSelect.value = inventoryCategoryFilter;
+            } else {
+                catSelect.value = 'ALL';
+            }
+            populateRequestItems(preselectId);
+            document.getElementById('request-date').value = getTodayStr();
+            openModal('request-modal');
+        }
+
+        document.getElementById('request-form').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const itemId = document.getElementById('request-item').value;
+            const qty = Number(document.getElementById('request-qty').value);
+            const date = document.getElementById('request-date').value;
+            const it = state.items.find(x => x.id === itemId);
+            if (!it) return showToast('กรุณาเลือกสินค้า', 'warning');
+            if (qty > it.quantity) return showToast('จำนวนเบิกเกินคงเหลือ', 'warning');
+            state.transactions.unshift({ id: 'tx-' + Date.now(), date, type: 'OUT', itemId, itemName: it.name, category: normalizeCategory(it.category), quantity: qty, userId: currentUser.id, userName: currentUser.name, status: 'PENDING' });
+            saveState(); closeModal('request-modal'); renderView(); showToast('ส่งคำขอเบิกแล้ว');
+        });
+
+        function approveTx(id) {
+            const tx = state.transactions.find(t => t.id === id);
+            if (!tx) return;
+            const it = state.items.find(i => i.id === tx.itemId);
+            if (!it || it.quantity < tx.quantity) return showToast('สต็อกไม่พออนุมัติ', 'warning');
+            it.quantity -= tx.quantity;
+            tx.status = 'APPROVED';
+            saveState(); renderView(); showToast('อนุมัติและตัดสต็อกแล้ว');
+        }
+
+        function rejectTx(id) {
+            const tx = state.transactions.find(t => t.id === id);
+            if (tx) tx.status = 'REJECTED';
+            saveState(); renderView(); showToast('ปฏิเสธคำขอแล้ว');
+        }
+
+        // Laundry Types (Admin only)
+        function getLaundryTypesForDept(dept) {
+            if (!state.laundryTypesByDept) state.laundryTypesByDept = {};
+            const key = LAUNDRY_DEPTS.includes(dept) ? dept : 'HK';
+            if (!Array.isArray(state.laundryTypesByDept[key])) {
+                state.laundryTypesByDept[key] = key === 'HK' ? [...DEFAULT_LAUNDRY_PRESETS] : [];
+            }
+            return state.laundryTypesByDept[key];
+        }
+
+        function populateLaundrySelect(selectedValue = null, dept = null) {
+            const sel = document.getElementById('laundry-item-select');
+            if (!sel) return;
+            const targetDept = dept || document.getElementById('laundry-dept')?.value || 'HK';
+            const list = getLaundryTypesForDept(targetDept);
+            sel.innerHTML = list.length
+                ? list.map(name => `<option value="${escapeHtml(name)}">${escapeHtml(name)}</option>`).join('')
+                : `<option value="">ยังไม่มีรายการผ้าของแผนก ${escapeHtml(targetDept)}</option>`;
+            if (selectedValue && list.includes(selectedValue)) sel.value = selectedValue;
+        }
+
+        function setLaundryTypeManageDept(dept) {
+            laundryTypeManageDept = LAUNDRY_DEPTS.includes(dept) ? dept : 'HK';
+            document.getElementById('laundry-type-dept').value = laundryTypeManageDept;
+            document.querySelectorAll('#laundry-type-filter-tabs button').forEach(btn => {
+                const active = btn.dataset.dept === laundryTypeManageDept;
+                btn.className = `px-3 py-1 rounded-lg text-xs font-bold ${active ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-600'}`;
+            });
+            cancelEditLaundryType();
+            renderLaundryTypesList();
+        }
+
+        function openLaundryTypesModal() {
+            if (currentUser?.role !== 'admin') return showToast('เฉพาะแอดมินเท่านั้น', 'warning');
+            const initialDept = laundryDeptFilter !== 'ALL' ? laundryDeptFilter : (document.getElementById('laundry-dept')?.value || 'HK');
+            setLaundryTypeManageDept(initialDept);
+            openModal('laundry-types-modal');
+        }
+
+        function renderLaundryTypesList() {
+            const box = document.getElementById('laundry-types-list');
+            const list = getLaundryTypesForDept(laundryTypeManageDept);
+            if (!list.length) {
+                box.innerHTML = `<div class="text-center text-xs text-slate-400 py-6">ยังไม่มีรายการผ้าสำหรับแผนก ${escapeHtml(laundryTypeManageDept)}</div>`;
+                return;
+            }
+            box.innerHTML = list.map((name, idx) => `
+                <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-100">
+                    <span class="text-sm font-medium truncate">${escapeHtml(name)}</span>
+                    <div class="flex gap-1">
+                        <button type="button" onclick="startEditLaundryType(${idx})" class="px-2 py-1 text-xs bg-indigo-50 text-indigo-700 rounded-lg">แก้ไข</button>
+                        <button type="button" onclick="deleteLaundryType(${idx})" class="px-2 py-1 text-xs bg-rose-50 text-rose-600 rounded-lg">ลบ</button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function startEditLaundryType(idx) {
+            const list = getLaundryTypesForDept(laundryTypeManageDept);
+            document.getElementById('edit-laundry-type-id').value = String(idx);
+            document.getElementById('laundry-type-dept').value = laundryTypeManageDept;
+            document.getElementById('new-laundry-type-name').value = list[idx] || '';
+            document.getElementById('btn-submit-laundry-type').textContent = 'บันทึก';
+            document.getElementById('btn-cancel-edit-laundry-type').classList.remove('hidden');
+        }
+
+        function cancelEditLaundryType() {
+            document.getElementById('edit-laundry-type-id').value = '';
+            document.getElementById('new-laundry-type-name').value = '';
+            document.getElementById('btn-submit-laundry-type').textContent = '+ เพิ่ม';
+            document.getElementById('btn-cancel-edit-laundry-type').classList.add('hidden');
+        }
+
+        document.getElementById('laundry-type-form').addEventListener('submit', (e) => {
+            e.preventDefault();
+            if (currentUser?.role !== 'admin') return;
+            const dept = document.getElementById('laundry-type-dept').value || laundryTypeManageDept;
+            const name = document.getElementById('new-laundry-type-name').value.trim();
+            const editIdx = document.getElementById('edit-laundry-type-id').value;
+            if (!name) return;
+            const list = getLaundryTypesForDept(dept);
+            if (editIdx !== '') {
+                list[Number(editIdx)] = name;
+                cancelEditLaundryType();
+                showToast(`แก้ไขรายการผ้าแผนก ${dept} แล้ว`);
+            } else {
+                list.push(name);
+                document.getElementById('new-laundry-type-name').value = '';
+                showToast(`เพิ่มรายการผ้าแผนก ${dept} แล้ว`);
+            }
+            laundryTypeManageDept = dept;
+            saveState();
+            setLaundryTypeManageDept(dept);
+            populateLaundrySelect(name, document.getElementById('laundry-dept')?.value);
+        });
+
+        function deleteLaundryType(idx) {
+            if (currentUser?.role !== 'admin') return;
+            const list = getLaundryTypesForDept(laundryTypeManageDept);
+            list.splice(idx, 1);
+            saveState();
+            renderLaundryTypesList();
+            populateLaundrySelect(null, document.getElementById('laundry-dept')?.value);
+            showToast(`ลบรายการผ้าแผนก ${laundryTypeManageDept} แล้ว`);
+        }
+
+        document.getElementById('laundry-dept').addEventListener('change', (e) => {
+            populateLaundrySelect(null, e.target.value);
+        });
+
+        function openLaundryModal(editId = null, presetDept = null) {
+            document.getElementById('laundry-form').reset();
+            document.getElementById('laundry-id').value = '';
+            const btn = document.getElementById('btn-manage-laundry-types');
+            btn.classList.toggle('hidden', currentUser?.role !== 'admin');
+            if (editId) {
+                const entry = state.laundry.find(l => l.id === editId);
+                if (!entry) return;
+                const dept = entry.dept || 'HK';
+                document.getElementById('laundry-modal-title').textContent = 'แก้ไขรายการส่งผ้า';
+                document.getElementById('laundry-id').value = entry.id;
+                document.getElementById('laundry-dept').value = dept;
+                document.getElementById('laundry-date').value = entry.date;
+                document.getElementById('laundry-qty').value = entry.quantity;
+                document.getElementById('laundry-note').value = entry.note || '';
+                populateLaundrySelect(entry.itemName, dept);
+            } else {
+                const dept = presetDept || (laundryDeptFilter !== 'ALL' ? laundryDeptFilter : 'HK');
+                document.getElementById('laundry-modal-title').textContent = `บันทึกส่งผ้ารายวัน (${dept})`;
+                document.getElementById('laundry-dept').value = dept;
+                document.getElementById('laundry-date').value = laundryDateFilter || getTodayStr();
+                populateLaundrySelect(null, dept);
+            }
+            openModal('laundry-modal');
+            lucide.createIcons();
+        }
+
+        document.getElementById('laundry-form').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const id = document.getElementById('laundry-id').value;
+            const dept = document.getElementById('laundry-dept').value || 'HK';
+            const date = document.getElementById('laundry-date').value;
+            const itemName = document.getElementById('laundry-item-select').value;
+            const quantity = Number(document.getElementById('laundry-qty').value);
+            const note = document.getElementById('laundry-note').value.trim();
+            if (id) {
+                const idx = state.laundry.findIndex(l => l.id === id);
+                if (idx !== -1) state.laundry[idx] = { ...state.laundry[idx], dept, date, itemName, quantity, note };
+                showToast('แก้ไขรายการส่งผ้าแล้ว');
+            } else {
+                state.laundry.unshift({ id: 'l-' + Date.now(), dept, date, itemName, quantity, note, userId: currentUser.id, userName: currentUser.name });
+                showToast('บันทึกส่งผ้าแล้ว');
+            }
+            laundryDateFilter = date;
+            laundryMonthFilter = date.slice(0, 7);
+            saveState(); closeModal('laundry-modal'); renderView();
+        });
+
+        function deleteLaundry(id) {
+            showConfirm('ลบรายการส่งผ้า', 'ต้องการลบรายการส่งผ้านี้ใช่หรือไม่?', () => {
+                state.laundry = state.laundry.filter(l => l.id !== id);
+                saveState(); renderView(); showToast('ลบรายการส่งผ้าแล้ว');
+            });
+        }
+
+        // Export CSV (Excel UTF-8 BOM)
+        function downloadCsv(filename, headers, rows) {
+            const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+            const csv = '\uFEFF' + [headers.map(esc).join(','), ...rows.map(r => r.map(esc).join(','))].join('\n');
+            const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = filename;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            URL.revokeObjectURL(url);
+        }
+
+        function exportLaundryCsv() {
+            if (currentUser?.role !== 'admin') return showToast('เฉพาะแอดมินเท่านั้น', 'warning');
+            const periodRows = laundrySummaryMode === 'monthly'
+                ? state.laundry.filter(l => String(l.date || '').startsWith(laundryMonthFilter || getTodayStr().slice(0, 7)))
+                : (laundryDateFilter ? state.laundry.filter(l => l.date === laundryDateFilter) : state.laundry);
+            const rows = (laundryDeptFilter === 'ALL'
+                ? periodRows
+                : periodRows.filter(l => (l.dept || 'HK') === laundryDeptFilter))
+                .map(l => [l.date, l.dept || 'HK', l.itemName, Number(l.quantity || 0), l.userName || '', l.note || '']);
+            const suffix = laundrySummaryMode === 'monthly'
+                ? (laundryMonthFilter || 'monthly')
+                : (laundryDateFilter || 'all');
+            downloadCsv(`laundry_${laundryDeptFilter}_${suffix}.csv`, ['วันที่', 'แผนก', 'รายการผ้า', 'จำนวน', 'ผู้บันทึก', 'หมายเหตุ'], rows);
+            showToast('ดาวน์โหลดไฟล์ส่งผ้าย้อนหลังแล้ว');
+        }
+
+        function exportTransactionsCsv() {
+            const isAdmin = currentUser?.role === 'admin';
+            if (!isAdmin) return showToast('เฉพาะแอดมินเท่านั้น', 'warning');
+            const rows = state.transactions
+                .map(t => [t.date, t.type === 'IN' ? 'รับเข้า' : 'เบิกออก', t.itemName, normalizeCategory(t.category), Number(t.quantity || 0), t.userName || '', t.status || '']);
+            downloadCsv(`transactions_${getTodayStr()}.csv`, ['วันที่', 'ประเภท', 'สินค้า', 'หมวดหมู่', 'จำนวน', 'ผู้ทำรายการ', 'สถานะ'], rows);
+            showToast('ดาวน์โหลดประวัติรับ-เบิกแล้ว');
+        }
+
+        lucide.createIcons();
+    </script>
+</body>
+</html>
