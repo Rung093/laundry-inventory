@@ -9,7 +9,7 @@
     <title>Laundry Report</title>
     <link id="app-icon-link" rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%233b82f6'/%3E%3Cstop offset='100%25' stop-color='%231d4ed8'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='512' height='512' rx='112' fill='url(%23g)'/%3E%3Ccircle cx='256' cy='268' r='132' fill='none' stroke='%23ffffff' stroke-width='26' opacity='0.95'/%3E%3Cpath d='M162 282c32-38 62-38 94 0s62 38 94 0' fill='none' stroke='%23ffffff' stroke-width='22' stroke-linecap='round'/%3E%3Ccircle cx='188' cy='178' r='14' fill='%23ffffff'/%3E%3Ccircle cx='234' cy='178' r='14' fill='%23ffffff'/%3E%3C/svg%3E">
     <link id="apple-icon-link" rel="apple-touch-icon" sizes="180x180" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%233b82f6'/%3E%3Cstop offset='100%25' stop-color='%231d4ed8'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='512' height='512' rx='0' fill='url(%23g)'/%3E%3Ccircle cx='256' cy='268' r='132' fill='none' stroke='%23ffffff' stroke-width='26' opacity='0.95'/%3E%3Cpath d='M162 282c32-38 62-38 94 0s62 38 94 0' fill='none' stroke='%23ffffff' stroke-width='22' stroke-linecap='round'/%3E%3Ccircle cx='188' cy='178' r='14' fill='%23ffffff'/%3E%3Ccircle cx='234' cy='178' r='14' fill='%23ffffff'/%3E%3C/svg%3E">
-    <link id="manifest-link" rel="manifest" href="data:application/manifest+json,%7B%22name%22%3A%22Laundry%20Report%22%2C%22short_name%22%3A%22Laundry%20Report%22%2C%22start_url%22%3A%22.%22%2C%22display%22%3A%22standalone%22%2C%22background_color%22%3A%22%23eff6ff%22%2C%22theme_color%22%3A%22%232563eb%22%2C%22icons%22%3A%5B%7B%22src%22%3A%22data%3Aimage%2Fsvg%2Bxml%2C%253Csvg%2520xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%2520viewBox%3D%270%25200%2520512%2520512%27%253E%253Crect%2520width%3D%27512%27%2520height%3D%27512%27%2520rx%3D%27112%27%2520fill%3D%27%25232563eb%27%2F%253E%253Ccircle%2520cx%3D%27256%27%2520cy%3D%27268%27%2520r%3D%27132%27%2520fill%3D%27none%2520stroke%3D%27%2523ffffff%27%2520stroke-width%3D%2726%27%2F%253E%253C%2Fsvg%253E%22%2C%22sizes%22%3A%22512x512%22%2C%22type%22%3A%22image%2Fsvg%2Bxml%22%7D%5D%7D">
+    <link id="manifest-link" rel="manifest" href="data:application/manifest+json,%7B%22name%22%3A%22Laundry%20Report%22%2C%22short_name%22%3A%22Laundry%20Report%22%2C%22start_url%22%3A%22.%22%2C%22display%22%3A%22standalone%22%2C%22background_color%22%3A%22%23eff6ff%22%2C%22theme_color%22%3A%22%232563eb%22%2C%22icons%22%3A%5B%7B%22src%22%3A%22data%3Aimage%2Fsvg%2Bxml%2C%253Csvg%2520xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%2520viewBox%3D%270%200%20512%20512%27%253E%253Crect%2520width%253D%27512%27%2520height%253D%27512%27%2520rx%253D%27112%27%2520fill%3D%27%25232563eb%27%2F%253E%253Ccircle%2520cx%3D%27256%27%2520cy%3D%27268%27%2520r%3D%27132%27%2520fill%3D%27none%2520stroke%3D%27%2523ffffff%27%2520stroke-width%3D%2726%27%2F%253E%253C%2Fsvg%253E%22%2C%22sizes%22%3A%22512x512%22%2C%22type%22%3A%22image%2Fsvg%2Bxml%22%7D%5D%7D">
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://unpkg.com/lucide@latest"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -74,6 +74,38 @@
 
     <!-- Toast Notification -->
     <div id="toast" class="fixed top-4 right-4 z-[100] hidden items-center gap-2 px-4 py-3 rounded-xl shadow-lg text-sm font-medium text-white max-w-xs sm:max-w-sm pointer-events-none"></div>
+
+    <!-- Force Change Password Modal (First Login) -->
+    <div id="force-password-modal" class="fixed inset-0 z-[110] hidden items-center justify-center bg-slate-900/70 backdrop-blur-sm p-4 overflow-y-auto">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full overflow-hidden fade-in my-auto border border-amber-200">
+            <div class="px-5 sm:px-6 py-4 bg-amber-50 border-b border-amber-100 flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-amber-500 text-white flex items-center justify-center shrink-0">
+                    <i data-lucide="key-round" class="w-5 h-5"></i>
+                </div>
+                <div>
+                    <h3 class="text-base sm:text-lg font-bold text-slate-900">ต้องเปลี่ยนรหัสผ่านใหม่</h3>
+                    <p class="text-xs text-amber-800">เพื่อความปลอดภัย กรุณาตั้งรหัสผ่านใหม่ก่อนเข้าใช้งานระบบ</p>
+                </div>
+            </div>
+            <form id="force-password-form" class="p-5 sm:p-6 space-y-4">
+                <div class="text-xs text-slate-600 bg-slate-50 px-3.5 py-2.5 rounded-xl border border-slate-100">
+                    บัญชี: <span id="force-password-user" class="font-bold text-slate-900">-</span>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">รหัสผ่านใหม่ *</label>
+                    <input type="password" id="new-password-input" required minlength="4" placeholder="อย่างน้อย 4 ตัวอักษร" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:border-brand-500 outline-none text-sm">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">ยืนยันรหัสผ่านใหม่ *</label>
+                    <input type="password" id="confirm-password-input" required minlength="4" placeholder="กรอกรหัสผ่านใหม่อีกครั้ง" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:border-brand-500 outline-none text-sm">
+                </div>
+                <div class="flex flex-col-reverse sm:flex-row justify-end gap-2 pt-2">
+                    <button type="button" onclick="logout()" class="px-4 py-2 text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-xl">ออกจากระบบ</button>
+                    <button type="submit" id="force-password-submit-btn" class="px-5 py-2 text-sm font-semibold text-white bg-brand-600 hover:bg-brand-700 rounded-xl">บันทึกรหัสผ่านใหม่</button>
+                </div>
+            </form>
+        </div>
+    </div>
 
     <!-- Confirm Modal -->
     <div id="confirm-modal" class="fixed inset-0 z-[95] hidden items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4 overflow-y-auto">
@@ -621,6 +653,7 @@
 
         let state = loadState();
         let currentUser = null;
+        let pendingForcePasswordUser = null;
         let activeView = 'dashboard';
         let inventoryCategoryFilter = 'ALL';
         let laundryDateFilter = getTodayStr();
@@ -644,6 +677,7 @@
         let confirmCallback = null;
 
         const MODAL_IDS = [
+            'force-password-modal',
             'confirm-modal',
             'item-modal',
             'stockin-modal',
@@ -865,6 +899,88 @@
             }
         }
 
+        function needsForcePasswordChange(user) {
+            if (!user || typeof user !== 'object') return false;
+            const flag = user.mustChangePassword ?? user.forcePasswordChange ?? user.must_change_password ?? user.force_password_change;
+            if (flag === true || flag === 1) return true;
+            if (typeof flag === 'string') {
+                const normalized = flag.trim().toLowerCase();
+                if (normalized === 'true' || normalized === '1' || normalized === 'yes') return true;
+            }
+            return false;
+        }
+
+        function openForcePasswordModal(user) {
+            pendingForcePasswordUser = user;
+            document.getElementById('force-password-user').textContent = `${user.name || user.loginId || '-'} (${user.loginId || user.id || '-'})`;
+            document.getElementById('new-password-input').value = '';
+            document.getElementById('confirm-password-input').value = '';
+            hideLoading();
+            openModal('force-password-modal');
+        }
+
+        document.getElementById('force-password-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            if (!pendingForcePasswordUser) return;
+            const newPass = document.getElementById('new-password-input').value;
+            const confirmPass = document.getElementById('confirm-password-input').value;
+            const submitBtn = document.getElementById('force-password-submit-btn');
+
+            if (newPass.length < 4) return showToast('รหัสผ่านใหม่ต้องมีอย่างน้อย 4 ตัวอักษร', 'warning');
+            if (newPass !== confirmPass) return showToast('ยืนยันรหัสผ่านใหม่ไม่ตรงกัน', 'warning');
+            if (newPass === String(pendingForcePasswordUser.password || '')) {
+                return showToast('กรุณาตั้งรหัสผ่านใหม่ที่ไม่ซ้ำกับรหัสผ่านเดิม', 'warning');
+            }
+
+            if (submitBtn) submitBtn.disabled = true;
+            showLoading('กำลังบันทึกรหัสผ่านใหม่...');
+            try {
+                if (supabaseClient) {
+                    await loadStateFromSupabase({ showOverlay: false, forceRender: false });
+                }
+                const targetId = pendingForcePasswordUser.id;
+                const targetLogin = String(pendingForcePasswordUser.loginId || '').trim().toLowerCase();
+                const userIdx = (state.users || []).findIndex(u =>
+                    (targetId && u.id === targetId) ||
+                    (targetLogin && String(u.loginId || '').trim().toLowerCase() === targetLogin)
+                );
+
+                const updatedUser = {
+                    ...pendingForcePasswordUser,
+                    password: newPass,
+                    mustChangePassword: false,
+                    forcePasswordChange: false,
+                    passwordChangedAt: new Date().toISOString()
+                };
+
+                if (userIdx !== -1) {
+                    state.users[userIdx] = { ...state.users[userIdx], ...updatedUser };
+                } else {
+                    state.users.push(updatedUser);
+                }
+
+                saveStateToLocal();
+                const savedRemote = await saveStateToSupabase();
+                if (supabaseClient && !savedRemote) {
+                    showToast('บันทึกรหัสผ่านบน Supabase ไม่สำเร็จ กรุณาลองใหม่', 'error');
+                    return;
+                }
+
+                const remember = Boolean(document.getElementById('remember-password')?.checked);
+                const loginId = updatedUser.loginId || document.getElementById('login-id').value.trim();
+                saveRememberedCred(loginId, newPass, remember);
+                document.getElementById('login-password').value = newPass;
+
+                pendingForcePasswordUser = null;
+                closeModal('force-password-modal');
+                applyLoggedInUser(updatedUser);
+                showToast('เปลี่ยนรหัสผ่านใหม่เรียบร้อยแล้ว');
+            } finally {
+                hideLoading();
+                if (submitBtn) submitBtn.disabled = false;
+            }
+        });
+
         function applyLoggedInUser(user) {
             currentUser = user;
             document.getElementById('auth-screen').classList.add('hidden');
@@ -878,6 +994,8 @@
 
         function logout() {
             currentUser = null;
+            pendingForcePasswordUser = null;
+            closeModal('force-password-modal');
             document.getElementById('app-shell').classList.add('hidden');
             document.getElementById('auth-screen').classList.remove('hidden');
             document.getElementById('login-password').value = '';
@@ -929,6 +1047,13 @@
 
                 if (!matched) {
                     showToast('ไอดีหรือรหัสผ่านไม่ถูกต้อง', 'error');
+                    return;
+                }
+
+                if (needsForcePasswordChange(matched)) {
+                    hideLoading();
+                    openForcePasswordModal(matched);
+                    showToast('กรุณาเปลี่ยนรหัสผ่านใหม่ก่อนเข้าใช้งาน', 'warning');
                     return;
                 }
 
