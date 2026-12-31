@@ -681,7 +681,9 @@
         let laundryTypeManageDept = 'HK';
         let selectedLaundryIds = new Set();
         let uniformDateFilter = getTodayStr();
+        let uniformDeptFilter = 'ALL';
         let uniformHodDateFilter = getTodayStr();
+        let uniformHodDeptFilter = 'ALL';
         let supabaseRealtimeChannel = null;
         let lastSupabaseSyncAt = 0;
         let pendingRemoteRender = false;
@@ -1164,7 +1166,7 @@
                     </div>`;
             } else if (activeView === 'laundry') {
                 titleEl.textContent = 'นับส่งผ้ารายวัน';
-                subEl.textContent = 'สรุปยอดกะทัดรัด แคปหน้าจอได้พอดี';
+                subEl.textContent = '';
                 actionsEl.innerHTML = `
                     <button type="button" onclick="syncNow()" class="px-3 py-1.5 bg-white border border-slate-200 text-slate-700 text-xs sm:text-sm font-semibold rounded-xl">รีเฟรช</button>
                     ${isAdmin ? `<button type="button" onclick="exportLaundryCsv()" class="px-3 py-1.5 bg-white border border-slate-200 text-slate-700 text-xs sm:text-sm font-semibold rounded-xl">CSV</button><button type="button" onclick="openLaundryTypesModal()" class="px-3 py-1.5 bg-white border border-slate-200 text-slate-700 text-xs sm:text-sm font-semibold rounded-xl">รายการผ้า</button>` : ''}
@@ -1274,18 +1276,259 @@
                                         <td class="p-3 text-slate-600">${(l.dept || 'HK') === 'HK' ? escapeHtml(normalizeHkBuilding(l.building)) : '-'}</td>
                                         <td class="p-3 font-semibold">${escapeHtml(l.itemName)}</td>
                                         <td class="p-3 text-right font-bold text-indigo-700">${l.quantity}</td>
-                                    `).join('')}
+                                        <td class="p-3 text-right space-x-1 whitespace-nowrap">
+                                            <button type="button" onclick="openLaundryModal('${l.id}')" class="px-2 py-1 text-xs bg-indigo-50 text-indigo-700 rounded-lg">แก้ไข</button>
+                                            ${isAdmin ? `<button type="button" onclick="deleteLaundry('${l.id}')" class="px-2 py-1 text-xs bg-rose-50 text-rose-600 rounded-lg">ลบ</button>` : ''}
+                                        </td>
+                                    </tr>`).join('')}
                                 </tbody>
                             </table>
                         </div>` : ''}
+                    </div>
+                `;
+            } else if (activeView === 'uniform') {
+                titleEl.textContent = 'ลงยูนิฟอร์ม';
+                subEl.textContent = 'บันทึกรายการส่งซักยูนิฟอร์มแยกตามแผนกและวันที่';
+                actionsEl.innerHTML = `
+                    <button type="button" onclick="syncNow()" class="px-3 py-1.5 bg-white border border-slate-200 text-slate-700 text-xs sm:text-sm font-semibold rounded-xl">รีเฟรช</button>
+                    <button type="button" onclick="openUniformModal()" class="px-3.5 py-1.5 bg-cyan-600 hover:bg-cyan-700 text-white text-xs sm:text-sm font-semibold rounded-xl">+ ลงยูนิฟอร์ม</button>
+                `;
+                const allUniforms = Array.isArray(state.uniforms) ? state.uniforms : [];
+                const periodRows = uniformDateFilter ? allUniforms.filter(u => u.date === uniformDateFilter) : allUniforms;
+                const rows = uniformDeptFilter === 'ALL' ? periodRows : periodRows.filter(u => u.dept === uniformDeptFilter);
+                const totalQty = rows.reduce((s, u) => s + Number(u.quantity || 0), 0);
+                const depts = Array.isArray(state.uniformDepts) && state.uniformDepts.length ? state.uniformDepts : DEFAULT_UNIFORM_DEPTS;
+                const deptBreakdowns = depts.map(d => {
+                    const dRows = periodRows.filter(u => u.dept === d);
+                    const dQty = dRows.reduce((s, u) => s + Number(u.quantity || 0), 0);
+                    const itemMap = new Map();
+                    dRows.forEach(u => itemMap.set(u.itemName || 'ไม่ระบุรายการ', (itemMap.get(u.itemName || 'ไม่ระบุรายการ') || 0) + Number(u.quantity || 0)));
+                    return { dept: d, meta: DEPT_META[d] || { label: d, badge: 'bg-slate-100 text-slate-700', border: 'border-slate-200' }, qty: dQty, items: Array.from(itemMap.entries()).sort((a, b) => a[0].localeCompare(b[0], 'th')) };
+                });
+
+                contentEl.innerHTML = `
+                    <div class="bg-white p-3 rounded-2xl border border-slate-100 flex flex-wrap items-center justify-between gap-2">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <input type="date" value="${escapeHtml(uniformDateFilter)}" onchange="uniformDateFilter=this.value;renderView();" class="px-2.5 py-1.5 rounded-xl border border-slate-200 text-xs sm:text-sm">
+                            <button type="button" onclick="uniformDateFilter='';renderView();" class="px-2.5 py-1.5 text-xs font-semibold bg-slate-100 hover:bg-slate-200 rounded-xl">ทุกวัน</button>
+                            ${uniformDeptFilter !== 'ALL' ? `<button type="button" onclick="uniformDeptFilter='ALL';renderView();" class="px-2.5 py-1.5 text-xs font-semibold bg-cyan-50 text-cyan-700 rounded-xl">แผนก: ${escapeHtml(uniformDeptFilter)} ✕</button>` : ''}
+                        </div>
+                        <div class="text-xs sm:text-sm font-bold text-cyan-700">รวม ${totalQty} ชิ้น</div>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                        ${deptBreakdowns.map(({ dept, meta, qty, items }) => {
+                            const active = uniformDeptFilter === dept;
+                            return `
+                                <div onclick="uniformDeptFilter=(uniformDeptFilter==='${dept}'?'ALL':'${dept}');renderView();" class="bg-white p-3.5 rounded-2xl border ${active ? 'border-cyan-400 ring-2 ring-cyan-100' : 'border-slate-100 hover:border-cyan-200'} cursor-pointer transition space-y-2">
+                                    <div class="flex items-center justify-between">
+                                        <span class="px-2.5 py-0.5 rounded-lg text-xs font-bold ${meta.badge}">${escapeHtml(meta.label)}</span>
+                                        <span class="text-base font-bold text-cyan-700">${qty} ชิ้น</span>
+                                    </div>
+                                    <div class="space-y-1 pt-1 border-t border-slate-100">
+                                        ${items.length === 0
+                                            ? '<div class="text-xs text-slate-400 py-1">ไม่มีรายการ</div>'
+                                            : items.map(([name, q]) => `<div class="flex items-center justify-between text-xs"><span class="text-slate-600 truncate pr-2">${escapeHtml(name)}</span><span class="font-bold text-slate-800 shrink-0">${q}</span></div>`).join('')
+                                        }
+                                    </div>
+                                </div>
+                            `;
+                        }).join('')}
+                    </div>
+
+                    <div class="bg-white rounded-2xl border border-slate-100 overflow-hidden">
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-sm text-left min-w-[760px]">
+                                <thead class="bg-slate-50 text-slate-500 text-xs">
+                                    <tr>
+                                        <th class="p-3.5">วันที่</th>
+                                        <th class="p-3.5">เวลา</th>
+                                        <th class="p-3.5">แผนก</th>
+                                        <th class="p-3.5">รายการยูนิฟอร์ม</th>
+                                        <th class="p-3.5 text-right">จำนวน</th>
+                                        <th class="p-3.5">หมายเหตุ</th>
+                                        <th class="p-3.5">ผู้บันทึก</th>
+                                        <th class="p-3.5 text-right">จัดการ</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="divide-y divide-slate-100">
+                                    ${rows.length === 0 ? '<tr><td colspan="8" class="p-8 text-center text-slate-400">ยังไม่มีรายการยูนิฟอร์ม</td></tr>' : rows.map(u => `<tr>
+                                        <td class="p-3.5">${escapeHtml(u.date || '-')}</td>
+                                        <td class="p-3.5 text-slate-500">${escapeHtml(u.time || '-')}</td>
+                                        <td class="p-3.5 font-semibold">${escapeHtml(u.dept || '-')}</td>
+                                        <td class="p-3.5 font-semibold">${escapeHtml(u.itemName || '-')}</td>
+                                        <td class="p-3.5 text-right font-bold text-cyan-700">${Number(u.quantity || 0)}</td>
+                                        <td class="p-3.5 text-slate-600">${escapeHtml(u.note || '-')}</td>
+                                        <td class="p-3.5 text-slate-500">${escapeHtml(u.userName || '-')}</td>
+                                        <td class="p-3.5 text-right">${isAdmin ? `<button type="button" onclick="deleteUniform('${u.id}')" class="px-2.5 py-1 text-xs bg-rose-50 text-rose-600 rounded-lg">ลบ</button>` : '-'}</td>
+                                    </tr>`).join('')}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                `;
+            } else if (activeView === 'uniform_hod') {
+                titleEl.textContent = 'ยูนิฟอร์มHOD';
+                subEl.textContent = 'บันทึกรายการส่งซักยูนิฟอร์มระดับ HOD แยกตามแผนกและวันที่';
+                actionsEl.innerHTML = `
+                    <button type="button" onclick="syncNow()" class="px-3 py-1.5 bg-white border border-slate-200 text-slate-700 text-xs sm:text-sm font-semibold rounded-xl">รีเฟรช</button>
+                    <button type="button" onclick="openUniformHodModal()" class="px-3.5 py-1.5 bg-violet-600 hover:bg-violet-700 text-white text-xs sm:text-sm font-semibold rounded-xl">+ ลงยูนิฟอร์มHOD</button>
+                `;
+                const allUniformsHod = Array.isArray(state.uniformsHod) ? state.uniformsHod : [];
+                const periodRows = uniformHodDateFilter ? allUniformsHod.filter(u => u.date === uniformHodDateFilter) : allUniformsHod;
+                const rows = uniformHodDeptFilter === 'ALL' ? periodRows : periodRows.filter(u => u.dept === uniformHodDeptFilter);
+                const totalQty = rows.reduce((s, u) => s + Number(u.quantity || 0), 0);
+                const depts = Array.isArray(state.uniformHodDepts) && state.uniformHodDepts.length ? state.uniformHodDepts : DEFAULT_UNIFORM_DEPTS;
+                const deptBreakdowns = depts.map(d => {
+                    const dRows = periodRows.filter(u => u.dept === d);
+                    const dQty = dRows.reduce((s, u) => s + Number(u.quantity || 0), 0);
+                    const itemMap = new Map();
+                    dRows.forEach(u => itemMap.set(u.itemName || 'ไม่ระบุรายการ', (itemMap.get(u.itemName || 'ไม่ระบุรายการ') || 0) + Number(u.quantity || 0)));
+                    return { dept: d, meta: DEPT_META[d] || { label: d, badge: 'bg-slate-100 text-slate-700', border: 'border-slate-200' }, qty: dQty, items: Array.from(itemMap.entries()).sort((a, b) => a[0].localeCompare(b[0], 'th')) };
+                });
+
+                contentEl.innerHTML = `
+                    <div class="bg-white p-3 rounded-2xl border border-slate-100 flex flex-wrap items-center justify-between gap-2">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <input type="date" value="${escapeHtml(uniformHodDateFilter)}" onchange="uniformHodDateFilter=this.value;renderView();" class="px-2.5 py-1.5 rounded-xl border border-slate-200 text-xs sm:text-sm">
+                            <button type="button" onclick="uniformHodDateFilter='';renderView();" class="px-2.5 py-1.5 text-xs font-semibold bg-slate-100 hover:bg-slate-200 rounded-xl">ทุกวัน</button>
+                            ${uniformHodDeptFilter !== 'ALL' ? `<button type="button" onclick="uniformHodDeptFilter='ALL';renderView();" class="px-2.5 py-1.5 text-xs font-semibold bg-violet-50 text-violet-700 rounded-xl">แผนก: ${escapeHtml(uniformHodDeptFilter)} ✕</button>` : ''}
+                        </div>
+                        <div class="text-xs sm:text-sm font-bold text-violet-700">รวม ${totalQty} ชิ้น</div>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                        ${deptBreakdowns.map(({ dept, meta, qty, items }) => {
+                            const active = uniformHodDeptFilter === dept;
+                            return `
+                                <div onclick="uniformHodDeptFilter=(uniformHodDeptFilter==='${dept}'?'ALL':'${dept}');renderView();" class="bg-white p-3.5 rounded-2xl border ${active ? 'border-violet-400 ring-2 ring-violet-100' : 'border-slate-100 hover:border-violet-200'} cursor-pointer transition space-y-2">
+                                    <div class="flex items-center justify-between">
+                                        <span class="px-2.5 py-0.5 rounded-lg text-xs font-bold ${meta.badge}">${escapeHtml(meta.label)}</span>
+                                        <span class="text-base font-bold text-violet-700">${qty} ชิ้น</span>
+                                    </div>
+                                    <div class="space-y-1 pt-1 border-t border-slate-100">
+                                        ${items.length === 0
+                                            ? '<div class="text-xs text-slate-400 py-1">ไม่มีรายการ</div>'
+                                            : items.map(([name, q]) => `<div class="flex items-center justify-between text-xs"><span class="text-slate-600 truncate pr-2">${escapeHtml(name)}</span><span class="font-bold text-slate-800 shrink-0">${q}</span></div>`).join('')
+                                        }
+                                    </div>
+                                </div>
+                            `;
+                        }).join('')}
+                    </div>
+
+                    <div class="bg-white rounded-2xl border border-slate-100 overflow-hidden">
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-sm text-left min-w-[760px]">
+                                <thead class="bg-slate-50 text-slate-500 text-xs">
+                                    <tr>
+                                        <th class="p-3.5">วันที่</th>
+                                        <th class="p-3.5">เวลา</th>
+                                        <th class="p-3.5">แผนก</th>
+                                        <th class="p-3.5">รายการยูนิฟอร์มHOD</th>
+                                        <th class="p-3.5 text-right">จำนวน</th>
+                                        <th class="p-3.5">หมายเหตุ</th>
+                                        <th class="p-3.5">ผู้บันทึก</th>
+                                        <th class="p-3.5 text-right">จัดการ</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="divide-y divide-slate-100">
+                                    ${rows.length === 0 ? '<tr><td colspan="8" class="p-8 text-center text-slate-400">ยังไม่มีรายการยูนิฟอร์มHOD</td></tr>' : rows.map(u => `<tr>
+                                        <td class="p-3.5">${escapeHtml(u.date || '-')}</td>
+                                        <td class="p-3.5 text-slate-500">${escapeHtml(u.time || '-')}</td>
+                                        <td class="p-3.5 font-semibold">${escapeHtml(u.dept || '-')}</td>
+                                        <td class="p-3.5 font-semibold">${escapeHtml(u.itemName || '-')}</td>
+                                        <td class="p-3.5 text-right font-bold text-violet-700">${Number(u.quantity || 0)}</td>
+                                        <td class="p-3.5 text-slate-600">${escapeHtml(u.note || '-')}</td>
+                                        <td class="p-3.5 text-slate-500">${escapeHtml(u.userName || '-')}</td>
+                                        <td class="p-3.5 text-right">${isAdmin ? `<button type="button" onclick="deleteUniformHod('${u.id}')" class="px-2.5 py-1 text-xs bg-rose-50 text-rose-600 rounded-lg">ลบ</button>` : '-'}</td>
+                                    </tr>`).join('')}
+                                </tbody>
+                            </table>
+                        </div>
                     </div>
                 `;
             }
             lucide.createIcons();
         }
 
+        function openUniformModal() {
+            const depts = Array.isArray(state.uniformDepts) && state.uniformDepts.length ? state.uniformDepts : DEFAULT_UNIFORM_DEPTS;
+            const types = Array.isArray(state.uniformTypes) && state.uniformTypes.length ? state.uniformTypes : DEFAULT_UNIFORM_PRESETS;
+            document.getElementById('uniform-dept').innerHTML = depts.map(d => `<option value="${escapeHtml(d)}">${escapeHtml(d)}</option>`).join('');
+            if (uniformDeptFilter !== 'ALL' && depts.includes(uniformDeptFilter)) document.getElementById('uniform-dept').value = uniformDeptFilter;
+            document.getElementById('uniform-date').value = uniformDateFilter || getTodayStr();
+            document.getElementById('uniform-time').value = getNowTimeStr();
+            document.getElementById('uniform-note').value = '';
+            document.getElementById('uniform-batch-rows').innerHTML = Array.from({ length: 6 }, () => `<div class="grid grid-cols-12 gap-2"><select class="uniform-batch-item col-span-8 px-2 py-1.5 rounded-lg border text-sm">${types.map(t => `<option value="${escapeHtml(t)}">${escapeHtml(t)}</option>`).join('')}</select><input type="number" min="0" class="uniform-batch-qty col-span-4 px-2 py-1.5 rounded-lg border text-sm text-right" placeholder="0"></div>`).join('');
+            openModal('uniform-modal');
+        }
+        document.getElementById('uniform-form').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const dept = document.getElementById('uniform-dept').value;
+            const date = document.getElementById('uniform-date').value || getTodayStr();
+            const time = document.getElementById('uniform-time').value || getNowTimeStr();
+            const note = document.getElementById('uniform-note').value.trim();
+            if (!Array.isArray(state.uniforms)) state.uniforms = [];
+            let added = 0;
+            Array.from(document.querySelectorAll('#uniform-batch-rows .uniform-batch-item')).forEach((sel, i) => {
+                const qty = Number(document.querySelectorAll('#uniform-batch-rows .uniform-batch-qty')[i]?.value || 0);
+                if (sel.value && qty > 0) {
+                    state.uniforms.unshift({ id: `u-${Date.now()}-${i}`, dept, date, time, itemName: sel.value, quantity: qty, note, userId: currentUser?.id, userName: currentUser?.name });
+                    added += 1;
+                }
+            });
+            if (added === 0) return showToast('กรุณากรอกจำนวนอย่างน้อย 1 รายการ', 'warning');
+            uniformDateFilter = date;
+            saveState(); closeModal('uniform-modal'); renderView(); showToast(`บันทึกยูนิฟอร์ม ${added} รายการแล้ว`);
+        });
+        function deleteUniform(id) {
+            if (currentUser?.role !== 'admin') return;
+            showConfirm('ยืนยันการลบ', 'ต้องการลบรายการยูนิฟอร์มนี้ใช่หรือไม่?', () => {
+                state.uniforms = (state.uniforms || []).filter(u => u.id !== id);
+                saveState(); renderView(); showToast('ลบรายการยูนิฟอร์มแล้ว');
+            });
+        }
+
+        function openUniformHodModal() {
+            const depts = Array.isArray(state.uniformHodDepts) && state.uniformHodDepts.length ? state.uniformHodDepts : DEFAULT_UNIFORM_DEPTS;
+            const types = Array.isArray(state.uniformHodTypes) && state.uniformHodTypes.length ? state.uniformHodTypes : DEFAULT_UNIFORM_PRESETS;
+            document.getElementById('uniform-hod-dept').innerHTML = depts.map(d => `<option value="${escapeHtml(d)}">${escapeHtml(d)}</option>`).join('');
+            if (uniformHodDeptFilter !== 'ALL' && depts.includes(uniformHodDeptFilter)) document.getElementById('uniform-hod-dept').value = uniformHodDeptFilter;
+            document.getElementById('uniform-hod-date').value = uniformHodDateFilter || getTodayStr();
+            document.getElementById('uniform-hod-time').value = getNowTimeStr();
+            document.getElementById('uniform-hod-note').value = '';
+            document.getElementById('uniform-hod-batch-rows').innerHTML = Array.from({ length: 6 }, () => `<div class="grid grid-cols-12 gap-2"><select class="uniform-hod-batch-item col-span-8 px-2 py-1.5 rounded-lg border text-sm">${types.map(t => `<option value="${escapeHtml(t)}">${escapeHtml(t)}</option>`).join('')}</select><input type="number" min="0" class="uniform-hod-batch-qty col-span-4 px-2 py-1.5 rounded-lg border text-sm text-right" placeholder="0"></div>`).join('');
+            openModal('uniform-hod-modal');
+        }
+        document.getElementById('uniform-hod-form').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const dept = document.getElementById('uniform-hod-dept').value;
+            const date = document.getElementById('uniform-hod-date').value || getTodayStr();
+            const time = document.getElementById('uniform-hod-time').value || getNowTimeStr();
+            const note = document.getElementById('uniform-hod-note').value.trim();
+            if (!Array.isArray(state.uniformsHod)) state.uniformsHod = [];
+            let added = 0;
+            Array.from(document.querySelectorAll('#uniform-hod-batch-rows .uniform-hod-batch-item')).forEach((sel, i) => {
+                const qty = Number(document.querySelectorAll('#uniform-hod-batch-rows .uniform-hod-batch-qty')[i]?.value || 0);
+                if (sel.value && qty > 0) {
+                    state.uniformsHod.unshift({ id: `uh-${Date.now()}-${i}`, dept, date, time, itemName: sel.value, quantity: qty, note, userId: currentUser?.id, userName: currentUser?.name });
+                    added += 1;
+                }
+            });
+            if (added === 0) return showToast('กรุณากรอกจำนวนอย่างน้อย 1 รายการ', 'warning');
+            uniformHodDateFilter = date;
+            saveState(); closeModal('uniform-hod-modal'); renderView(); showToast(`บันทึกยูนิฟอร์มHOD ${added} รายการแล้ว`);
+        });
+        function deleteUniformHod(id) {
+            if (currentUser?.role !== 'admin') return;
+            showConfirm('ยืนยันการลบ', 'ต้องการลบรายการยูนิฟอร์มHOD นี้ใช่หรือไม่?', () => {
+                state.uniformsHod = (state.uniformsHod || []).filter(u => u.id !== id);
+                saveState(); renderView(); showToast('ลบรายการยูนิฟอร์มHOD แล้ว');
+            });
+        }
+
         function toggleSelectLaundry(id, checked) {
-            if (!id) return;
             if (checked) selectedLaundryIds.add(id);
             else selectedLaundryIds.delete(id);
             renderView();
@@ -1421,13 +1664,6 @@
             laundrySummaryMode = 'daily'; laundryDateFilter = date; laundryMonthFilter = date.slice(0, 7);
             saveState(); closeModal('laundry-modal'); renderView(); showToast('บันทึกส่งผ้าแล้ว');
         });
-
-        function deleteLaundry(id) { state.laundry = state.laundry.filter(l => l.id !== id); saveState(); renderView(); }
-
-        function openUniformModal() { document.getElementById('uniform-dept').innerHTML = (state.uniformDepts || DEFAULT_UNIFORM_DEPTS).map(d => `<option value="${d}">${d}</option>`).join(''); document.getElementById('uniform-date').value = getTodayStr(); document.getElementById('uniform-time').value = getNowTimeStr(); document.getElementById('uniform-batch-rows').innerHTML = Array.from({ length: 6 }, (_, i) => `<div class="grid grid-cols-12 gap-2"><select class="uniform-batch-item col-span-8 px-2 py-1.5 rounded-lg border text-sm">${(state.uniformTypes || DEFAULT_UNIFORM_PRESETS).map(t => `<option value="${t}">${t}</option>`).join('')}</select><input type="number" min="0" class="uniform-batch-qty col-span-4 px-2 py-1.5 rounded-lg border text-sm text-right" placeholder="0"></div>`).join(''); openModal('uniform-modal'); }
-        document.getElementById('uniform-form').addEventListener('submit', (e) => { e.preventDefault(); const dept = document.getElementById('uniform-dept').value; const date = document.getElementById('uniform-date').value; const time = document.getElementById('uniform-time').value; Array.from(document.querySelectorAll('#uniform-batch-rows .uniform-batch-item')).forEach((sel, i) => { const qty = Number(document.querySelectorAll('#uniform-batch-rows .uniform-batch-qty')[i]?.value || 0); if (sel.value && qty > 0) state.uniforms.unshift({ id: `u-${Date.now()}-${i}`, dept, date, time, itemName: sel.value, quantity: qty }); }); saveState(); closeModal('uniform-modal'); renderView(); });
-        function openUniformHodModal() { document.getElementById('uniform-hod-dept').innerHTML = (state.uniformHodDepts || DEFAULT_UNIFORM_DEPTS).map(d => `<option value="${d}">${d}</option>`).join(''); document.getElementById('uniform-hod-date').value = getTodayStr(); document.getElementById('uniform-hod-time').value = getNowTimeStr(); document.getElementById('uniform-hod-batch-rows').innerHTML = Array.from({ length: 6 }, (_, i) => `<div class="grid grid-cols-12 gap-2"><select class="uniform-hod-batch-item col-span-8 px-2 py-1.5 rounded-lg border text-sm">${(state.uniformHodTypes || DEFAULT_UNIFORM_PRESETS).map(t => `<option value="${t}">${t}</option>`).join('')}</select><input type="number" min="0" class="uniform-hod-batch-qty col-span-4 px-2 py-1.5 rounded-lg border text-sm text-right" placeholder="0"></div>`).join(''); openModal('uniform-hod-modal'); }
-        document.getElementById('uniform-hod-form').addEventListener('submit', (e) => { e.preventDefault(); const dept = document.getElementById('uniform-hod-dept').value; const date = document.getElementById('uniform-hod-date').value; const time = document.getElementById('uniform-hod-time').value; Array.from(document.querySelectorAll('#uniform-hod-batch-rows .uniform-hod-batch-item')).forEach((sel, i) => { const qty = Number(document.querySelectorAll('#uniform-hod-batch-rows .uniform-hod-batch-qty')[i]?.value || 0); if (sel.value && qty > 0) state.uniformsHod.unshift({ id: `uh-${Date.now()}-${i}`, dept, date, time, itemName: sel.value, quantity: qty }); }); saveState(); closeModal('uniform-hod-modal'); renderView(); });
 
         function exportLaundryCsv() {
             const rows = getLaundryPeriodRows().map(l => [l.date, l.time || '', l.dept, l.building || '-', l.itemName, l.quantity]);
