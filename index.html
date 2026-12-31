@@ -1262,226 +1262,148 @@
                         <div class="bg-white p-4 sm:p-5 rounded-2xl border border-slate-100"><div class="text-xs text-slate-500">รออนุมัติเบิก</div><div class="text-xl sm:text-2xl font-bold text-amber-600 mt-1">${pendingCount}</div></div>
                         <div class="bg-white p-4 sm:p-5 rounded-2xl border border-slate-100"><div class="text-xs text-slate-500">ส่งผ้า / ยูนิฟอร์มวันนี้</div><div class="text-xl sm:text-2xl font-bold text-indigo-600 mt-1">${todayLaundry} <span class="text-sm font-semibold text-cyan-600">/ ${todayUniform}</span></div></div>
                     </div>`;
-            } else if (activeView === 'inventory') {
-                titleEl.textContent = 'สต็อกสินค้า';
-                subEl.textContent = isAdmin ? 'เพิ่ม แก้ไข รับเข้า และลบสินค้า' : 'ตรวจสอบจำนวนคงเหลือและลงเบิกของ';
-                actionsEl.innerHTML = `
-                    <button onclick="openRequestModal()" class="px-4 py-2 bg-brand-600 text-white text-sm font-semibold rounded-xl">ลงเบิกของ</button>
-                    ${isAdmin ? `
-                        <button onclick="openStockInModal()" class="px-4 py-2 bg-emerald-600 text-white text-sm font-semibold rounded-xl">+ รับเข้า</button>
-                        <button onclick="openItemModal()" class="px-4 py-2 bg-slate-900 text-white text-sm font-semibold rounded-xl">+ เพิ่มสินค้า</button>
-                        <button onclick="clearAllItems()" class="px-3.5 py-2 bg-rose-50 text-rose-600 text-sm font-semibold rounded-xl">ล้างทั้งหมด</button>
-                    ` : ''}
-                `;
-                const filteredItems = (inventoryCategoryFilter === 'ALL'
-                    ? state.items
-                    : state.items.filter(i => normalizeCategory(i.category) === inventoryCategoryFilter))
-                    .slice()
-                    .sort((a, b) => {
-                        const catA = ITEM_CATEGORIES.indexOf(normalizeCategory(a.category));
-                        const catB = ITEM_CATEGORIES.indexOf(normalizeCategory(b.category));
-                        if (catA !== catB) return catA - catB;
-                        return String(a.name || '').localeCompare(String(b.name || ''), 'th');
-                    });
-                contentEl.innerHTML = `
-                    <div class="flex flex-wrap items-center gap-2 bg-white p-3.5 rounded-2xl border border-slate-100">
-                        <button type="button" onclick="inventoryCategoryFilter='ALL';renderView();" class="px-3 py-1.5 rounded-xl text-xs font-bold ${inventoryCategoryFilter === 'ALL' ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-600'}">ทั้งหมด (${state.items.length})</button>
-                        ${ITEM_CATEGORIES.map(cat => {
-                            const count = state.items.filter(i => normalizeCategory(i.category) === cat).length;
-                            return `<button type="button" onclick="inventoryCategoryFilter='${cat}';renderView();" class="px-3 py-1.5 rounded-xl text-xs font-bold ${inventoryCategoryFilter === cat ? 'bg-brand-600 text-white' : 'bg-slate-100 text-slate-600'}">${cat} (${count})</button>`;
-                        }).join('')}
-                    </div>
-                    <div class="bg-white rounded-2xl border border-slate-100 overflow-x-auto">
-                        <table class="w-full text-sm text-left min-w-[540px]">
-                            <thead class="bg-slate-50 text-slate-500 text-xs">
-                                <tr><th class="p-3.5">สินค้า</th><th class="p-3.5">หมวดหมู่</th><th class="p-3.5 text-right">คงเหลือ</th><th class="p-3.5 text-right">จัดการ</th></tr>
-                            </thead>
-                            <tbody class="divide-y divide-slate-100">
-                                ${filteredItems.length === 0 ? '<tr><td colspan="4" class="p-8 text-center text-slate-400">ยังไม่มีรายการสินค้า</td></tr>' : filteredItems.map(it => {
-                                    const cat = normalizeCategory(it.category);
-                                    return `
-                                    <tr>
-                                        <td class="p-3.5 font-semibold">${escapeHtml(it.name)}</td>
-                                        <td class="p-3.5"><span class="px-2 py-0.5 text-xs font-semibold rounded-lg ${cat === 'น้ำยาซัก' ? 'bg-sky-50 text-sky-700' : 'bg-amber-50 text-amber-700'}">${escapeHtml(cat)}</span></td>
-                                        <td class="p-3.5 text-right font-bold ${it.quantity <= it.minQty ? 'text-rose-600' : 'text-slate-900'}">${it.quantity} ${escapeHtml(it.unit || '')}</td>
-                                        <td class="p-3.5 text-right space-x-1 whitespace-nowrap">
-                                            <button onclick="openRequestModal('${it.id}')" class="px-2.5 py-1 text-xs bg-brand-600 text-white rounded-lg">เบิก</button>
-                                            ${isAdmin ? `
-                                                <button onclick="openItemModal('${it.id}')" class="px-2.5 py-1 text-xs bg-brand-50 text-brand-700 rounded-lg">แก้ไข</button>
-                                                <button onclick="deleteItem('${it.id}')" class="px-2.5 py-1 text-xs bg-rose-50 text-rose-600 rounded-lg">ลบ</button>
-                                            ` : ''}
-                                        </td>
-                                    </tr>`;
-                                }).join('')}
-                            </tbody>
-                        </table>
-                    </div>`;
-            } else if (activeView === 'transactions') {
-                titleEl.textContent = 'ประวัติรับ-เบิก';
-                subEl.textContent = 'รายการรับเข้าและคำขอเบิกของ';
-                actionsEl.innerHTML = isAdmin ? `<button type="button" onclick="exportTransactionsCsv()" class="px-4 py-2 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-sm font-semibold rounded-xl">ดาวน์โหลด CSV</button>` : '';
-                const rows = isAdmin ? state.transactions : state.transactions.filter(t => t.userId === currentUser.id);
-                contentEl.innerHTML = `
-                    <div class="bg-white rounded-2xl border border-slate-100 overflow-x-auto">
-                        <table class="w-full text-sm text-left min-w-[680px]">
-                            <thead class="bg-slate-50 text-slate-500 text-xs">
-                                <tr><th class="p-3.5 whitespace-nowrap">วันที่</th><th class="p-3.5 whitespace-nowrap">เวลา</th><th class="p-3.5 whitespace-nowrap">ประเภท</th><th class="p-3.5 whitespace-nowrap">สินค้า</th><th class="p-3.5 whitespace-nowrap">หมวดหมู่</th><th class="p-3.5 text-right whitespace-nowrap">จำนวน</th><th class="p-3.5 whitespace-nowrap">ผู้ทำรายการ</th><th class="p-3.5 whitespace-nowrap">สถานะ</th></tr>
-                            </thead>
-                            <tbody class="divide-y divide-slate-100">
-                                ${rows.length === 0 ? '<tr><td colspan="8" class="p-8 text-center text-slate-400">ยังไม่มีประวัติ</td></tr>' : rows.map(t => `
-                                    <tr>
-                                        <td class="p-3.5 whitespace-nowrap">${escapeHtml(t.date)}</td>
-                                        <td class="p-3.5 text-slate-500 whitespace-nowrap">${escapeHtml(t.time || '-')}</td>
-                                        <td class="p-3.5 font-semibold whitespace-nowrap ${t.type === 'IN' ? 'text-emerald-600' : 'text-brand-600'}">${t.type === 'IN' ? 'รับเข้า' : 'เบิกออก'}</td>
-                                        <td class="p-3.5 whitespace-nowrap">${escapeHtml(t.itemName)}</td>
-                                        <td class="p-3.5 text-slate-500 whitespace-nowrap">${escapeHtml(normalizeCategory(t.category))}</td>
-                                        <td class="p-3.5 text-right font-bold whitespace-nowrap">${t.quantity}</td>
-                                        <td class="p-3.5 text-slate-600 whitespace-nowrap">${escapeHtml(t.userName)}</td>
-                                        <td class="p-3.5 whitespace-nowrap">
-                                            ${t.type === 'OUT' && t.status === 'PENDING' && isAdmin ? `
-                                                <button onclick="approveTx('${t.id}')" class="px-2 py-1 text-xs bg-emerald-600 text-white rounded-lg">อนุมัติ</button>
-                                                <button onclick="rejectTx('${t.id}')" class="px-2 py-1 text-xs bg-rose-100 text-rose-700 rounded-lg">ปฏิเสธ</button>
-                                            ` : `<span class="text-xs font-semibold">${escapeHtml(t.status)}</span>`}
-                                        </td>
-                                    </tr>
-                                `).join('')}
-                            </tbody>
-                        </table>
-                    </div>`;
-            } else if (activeView === 'laundry') {
-                titleEl.textContent = 'นับส่งผ้ารายวัน';
-                subEl.textContent = 'สรุปยอดผ้าส่งรายวันและรายเดือนตามวันที่ส่งจริง';
+            } else if (activeView === 'uniform') {
+                titleEl.textContent = 'ลงยูนิฟอร์ม';
+                subEl.textContent = 'สรุปยอดหลังลงยูนิฟอร์ม แบบแบ่งแผนกชัดเจน พร้อมรายละเอียดชนิดชุด';
                 actionsEl.innerHTML = `
                     <button type="button" onclick="syncNow()" class="px-3.5 py-2 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-sm font-semibold rounded-xl">รีเฟรชยอด</button>
-                    ${isAdmin ? `<button type="button" onclick="exportLaundryCsv()" class="px-4 py-2 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-sm font-semibold rounded-xl">ดาวน์โหลดย้อนหลัง (CSV)</button>` : ''}
-                    ${isAdmin ? `<button onclick="openLaundryTypesModal()" class="px-4 py-2 bg-white border border-slate-200 text-slate-700 text-sm font-semibold rounded-xl">จัดการรายการผ้า</button>` : ''}
-                    <button onclick="openLaundryModal()" class="px-4 py-2 bg-indigo-600 text-white text-sm font-semibold rounded-xl">+ บันทึกส่งผ้า</button>
+                    ${isAdmin ? `<button type="button" onclick="exportUniformCsv()" class="px-4 py-2 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-sm font-semibold rounded-xl">ดาวน์โหลด CSV</button>` : ''}
+                    ${isAdmin ? `<button type="button" onclick="openUniformDeptsModal()" class="px-4 py-2 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-sm font-semibold rounded-xl">จัดการแผนก</button>` : ''}
+                    ${isAdmin ? `<button type="button" onclick="openUniformTypesModal()" class="px-4 py-2 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-sm font-semibold rounded-xl">จัดการชนิดชุด</button>` : ''}
+                    <button type="button" onclick="openUniformModal()" class="px-4 py-2 bg-cyan-600 hover:bg-cyan-700 text-white text-sm font-semibold rounded-xl">+ ลงยูนิฟอร์ม</button>
                 `;
-                const periodRows = laundrySummaryMode === 'monthly'
-                    ? state.laundry.filter(l => (l.date || '').startsWith(laundryMonthFilter || getTodayStr().slice(0, 7)))
-                    : (laundryDateFilter ? state.laundry.filter(l => l.date === laundryDateFilter) : state.laundry);
+                const uniformsAll = Array.isArray(state.uniforms) ? state.uniforms : [];
+                const periodRows = uniformSummaryMode === 'monthly'
+                    ? uniformsAll.filter(u => (u.date || '').startsWith(uniformMonthFilter || getTodayStr().slice(0, 7)))
+                    : (uniformDateFilter ? uniformsAll.filter(u => u.date === uniformDateFilter) : uniformsAll);
 
-                const deptSections = LAUNDRY_DEPTS.map(dept => {
-                    const meta = DEPT_META[dept];
-                    const rows = periodRows.filter(l => (l.dept || 'HK') === dept);
-                    const totalQty = rows.reduce((s, l) => s + Number(l.quantity || 0), 0);
+                const availableDepts = getUniformDepts();
+                const allDeptNames = Array.from(new Set([
+                    ...availableDepts,
+                    ...periodRows.map(u => String(u.dept || '').trim()).filter(Boolean)
+                ]));
+
+                const deptSummaryCards = allDeptNames.map(dept => {
+                    const meta = DEPT_META[dept] || {
+                        label: dept,
+                        badge: 'bg-cyan-50 text-cyan-700',
+                        border: 'border-cyan-200',
+                        accent: 'text-cyan-700'
+                    };
+                    const rows = periodRows.filter(u => String(u.dept || '').trim() === dept);
+                    const totalQty = rows.reduce((s, u) => s + Number(u.quantity || 0), 0);
                     const typeMap = new Map();
-                    rows.forEach(l => {
-                        const name = l.itemName || 'ไม่ระบุชนิด';
-                        typeMap.set(name, (typeMap.get(name) || 0) + Number(l.quantity || 0));
+                    rows.forEach(u => {
+                        const name = u.itemName || 'ไม่ระบุชนิด';
+                        typeMap.set(name, (typeMap.get(name) || 0) + Number(u.quantity || 0));
                     });
                     const types = Array.from(typeMap.entries()).sort((a, b) => b[1] - a[1]);
-
-                    const buildingSummary = dept === 'HK'
-                        ? HK_BUILDINGS.map(b => {
-                            const bRows = rows.filter(l => normalizeHkBuilding(l.building) === b);
-                            const qty = bRows.reduce((s, l) => s + Number(l.quantity || 0), 0);
-                            const bTypeMap = new Map();
-                            bRows.forEach(l => {
-                                const name = l.itemName || 'ไม่ระบุชนิด';
-                                bTypeMap.set(name, (bTypeMap.get(name) || 0) + Number(l.quantity || 0));
-                            });
-                            const bTypes = Array.from(bTypeMap.entries()).sort((a, b) => b[1] - a[1]);
-                            return { building: b, qty, types: bTypes };
-                        })
-                        : [];
-
-                    return { dept, meta, rows, totalQty, types, buildingSummary };
+                    return { dept, meta, rowsCount: rows.length, totalQty, types };
                 });
-                const tableRows = periodRows.filter(l => {
-                    const dept = l.dept || 'HK';
-                    if (laundryDeptFilter !== 'ALL' && dept !== laundryDeptFilter) return false;
-                    if (dept === 'HK' && laundryHkBuildingFilter !== 'ALL' && normalizeHkBuilding(l.building) !== laundryHkBuildingFilter) return false;
+
+                const totalPeriodQty = periodRows.reduce((s, u) => s + Number(u.quantity || 0), 0);
+                const activeDeptCount = deptSummaryCards.filter(d => d.totalQty > 0).length;
+
+                const tableRows = periodRows.filter(u => {
+                    const dept = String(u.dept || '').trim();
+                    if (uniformDeptFilter !== 'ALL' && dept !== uniformDeptFilter) return false;
                     return true;
                 });
-                const tableTotalQty = tableRows.reduce((s, l) => s + Number(l.quantity || 0), 0);
+                const tableTotalQty = tableRows.reduce((s, u) => s + Number(u.quantity || 0), 0);
 
                 contentEl.innerHTML = `
                     <div class="bg-white p-3.5 sm:p-4 rounded-2xl border border-slate-100 flex flex-wrap items-center justify-between gap-3">
                         <div class="flex flex-wrap items-center gap-2">
                             <div class="inline-flex bg-slate-100 p-1 rounded-xl text-xs font-semibold">
-                                <button type="button" onclick="laundrySummaryMode='daily';renderView();" class="px-3 py-1.5 rounded-lg ${laundrySummaryMode === 'daily' ? 'bg-white text-indigo-700 shadow-sm' : 'text-slate-600'}">รายวัน</button>
-                                <button type="button" onclick="laundrySummaryMode='monthly';renderView();" class="px-3 py-1.5 rounded-lg ${laundrySummaryMode === 'monthly' ? 'bg-white text-indigo-700 shadow-sm' : 'text-slate-600'}">รายเดือน</button>
+                                <button type="button" onclick="uniformSummaryMode='daily';renderView();" class="px-3 py-1.5 rounded-lg ${uniformSummaryMode === 'daily' ? 'bg-white text-cyan-700 shadow-sm' : 'text-slate-600'}">รายวัน</button>
+                                <button type="button" onclick="uniformSummaryMode='monthly';renderView();" class="px-3 py-1.5 rounded-lg ${uniformSummaryMode === 'monthly' ? 'bg-white text-cyan-700 shadow-sm' : 'text-slate-600'}">รายเดือน</button>
                             </div>
-                            ${laundrySummaryMode === 'monthly'
-                                ? `<input type="month" value="${escapeHtml(laundryMonthFilter)}" onchange="laundryMonthFilter=this.value||getTodayStr().slice(0,7);renderView();" class="px-3 py-1.5 rounded-xl border border-slate-200 text-sm">`
-                                : `<input type="date" value="${escapeHtml(laundryDateFilter)}" onchange="laundryDateFilter=this.value;if(this.value)laundryMonthFilter=this.value.slice(0,7);renderView();" class="px-3 py-1.5 rounded-xl border border-slate-200 text-sm">`
+                            ${uniformSummaryMode === 'monthly'
+                                ? `<input type="month" value="${escapeHtml(uniformMonthFilter)}" onchange="uniformMonthFilter=this.value||getTodayStr().slice(0,7);renderView();" class="px-3 py-1.5 rounded-xl border border-slate-200 text-sm">`
+                                : `<input type="date" value="${escapeHtml(uniformDateFilter)}" onchange="uniformDateFilter=this.value;if(this.value)uniformMonthFilter=this.value.slice(0,7);renderView();" class="px-3 py-1.5 rounded-xl border border-slate-200 text-sm">`
                             }
-                            <button type="button" onclick="laundrySummaryMode='daily';laundryDateFilter='';renderView();" class="px-3 py-1.5 text-xs font-semibold bg-slate-100 rounded-xl">ทุกวัน</button>
+                            <button type="button" onclick="uniformSummaryMode='daily';uniformDateFilter='';renderView();" class="px-3 py-1.5 text-xs font-semibold bg-slate-100 rounded-xl">ทุกวัน</button>
                         </div>
-                        <div class="text-xs text-slate-500">${laundrySummaryMode === 'monthly' ? `สรุปเดือน ${escapeHtml(laundryMonthFilter)}` : `สรุปวันที่ ${escapeHtml(laundryDateFilter || 'ทั้งหมด')}`}</div>
+                        <div class="text-xs text-slate-500">${uniformSummaryMode === 'monthly' ? `สรุปเดือน ${escapeHtml(uniformMonthFilter)}` : `สรุปวันที่ ${escapeHtml(uniformDateFilter || 'ทั้งหมด')}`}</div>
                     </div>
 
-                    <div class="grid grid-cols-1 md:grid-cols-2 2xl:grid-cols-4 gap-4">
-                        ${deptSections.map(({ dept, meta, totalQty, types, buildingSummary }) => `
-                            <section class="bg-white rounded-2xl border ${meta.border} p-4 sm:p-5 space-y-3.5 min-w-0">
-                                <div class="flex items-start justify-between gap-2">
-                                    <div class="min-w-0">
-                                        <span class="inline-block px-2.5 py-0.5 rounded-lg text-xs font-bold ${meta.badge}">${meta.label}</span>
-                                        <div class="text-xl sm:text-2xl font-bold text-slate-900 mt-1.5">${totalQty} <span class="text-xs font-normal text-slate-400">ชิ้น</span></div>
+                    <div class="grid grid-cols-2 xl:grid-cols-3 gap-3 sm:gap-4">
+                        <div class="bg-white p-4 sm:p-5 rounded-2xl border border-slate-100"><div class="text-xs text-slate-500">ยอดรวมทั้งหมด</div><div class="text-xl sm:text-2xl font-bold text-cyan-700 mt-1">${totalPeriodQty} <span class="text-xs font-normal text-slate-400">ชิ้น</span></div></div>
+                        <div class="bg-white p-4 sm:p-5 rounded-2xl border border-slate-100"><div class="text-xs text-slate-500">จำนวนรายการลงยอด</div><div class="text-xl sm:text-2xl font-bold text-slate-900 mt-1">${periodRows.length}</div></div>
+                        <div class="bg-white p-4 sm:p-5 rounded-2xl border border-slate-100 col-span-2 xl:col-span-1"><div class="text-xs text-slate-500">แผนกที่มียอด</div><div class="text-xl sm:text-2xl font-bold text-indigo-600 mt-1">${activeDeptCount} <span class="text-xs font-normal text-slate-400">/ ${allDeptNames.length} แผนก</span></div></div>
+                    </div>
+
+                    <div class="space-y-2.5">
+                        <div class="flex items-center justify-between">
+                            <h3 class="text-sm font-bold text-slate-800">สรุปยอดหลังลง แยกตามแผนก</h3>
+                            ${uniformDeptFilter !== 'ALL' ? `<button type="button" onclick="uniformDeptFilter='ALL';renderView();" class="text-xs font-semibold text-cyan-700 hover:underline">แสดงทุกแผนก</button>` : ''}
+                        </div>
+                        <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+                            ${deptSummaryCards.map(({ dept, meta, rowsCount, totalQty, types }) => {
+                                const isSelected = uniformDeptFilter === dept;
+                                return `
+                                <section class="bg-white rounded-2xl border ${isSelected ? 'border-cyan-500 ring-2 ring-cyan-500/15' : meta.border} p-4 sm:p-5 space-y-3 min-w-0 transition">
+                                    <div class="flex items-start justify-between gap-2">
+                                        <div class="min-w-0">
+                                            <div class="flex items-center gap-2 flex-wrap">
+                                                <span class="inline-block px-2.5 py-0.5 rounded-lg text-xs font-bold ${meta.badge}">${escapeHtml(meta.label)}</span>
+                                                <span class="text-[11px] text-slate-400">${rowsCount} รายการ</span>
+                                            </div>
+                                            <div class="text-xl sm:text-2xl font-bold text-slate-900 mt-1.5">${totalQty} <span class="text-xs font-normal text-slate-400">ชิ้น</span></div>
+                                        </div>
+                                        <div class="flex items-center gap-1.5 shrink-0">
+                                            <button type="button" data-dept="${escapeHtml(dept)}" data-selected="${isSelected ? '1' : '0'}" onclick="toggleUniformDeptFilterFromBtn(this)" class="px-2.5 py-1.5 text-xs font-semibold rounded-xl border ${isSelected ? 'bg-cyan-50 border-cyan-300 text-cyan-700' : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'}">${isSelected ? 'กำลังกรอง' : 'กรอง'}</button>
+                                            <button type="button" data-dept="${escapeHtml(dept)}" onclick="openUniformModalFromBtn(this)" class="px-2.5 py-1.5 text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-white rounded-xl">+ ลง</button>
+                                        </div>
                                     </div>
-                                    <button type="button" onclick="openLaundryModal(null, '${dept}')" class="px-3 py-1.5 text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-white rounded-xl shrink-0">+ ส่งผ้า ${dept}</button>
-                                </div>
-                                ${dept === 'HK' ? `
-                                    <div class="grid grid-cols-2 gap-2 pt-1">
-                                        ${buildingSummary.map(bs => `
-                                            <button type="button" onclick="laundryDeptFilter='HK';laundryHkBuildingFilter='${bs.building}';renderView();" class="p-2.5 rounded-xl border text-left transition ${laundryDeptFilter === 'HK' && laundryHkBuildingFilter === bs.building ? 'bg-indigo-50 border-indigo-300' : 'bg-slate-50/70 border-slate-100 hover:bg-slate-100'}">
-                                                <div class="flex items-center justify-between gap-1">
-                                                    <span class="text-xs font-bold text-slate-800">${bs.building === 'Villa' ? 'Villa' : `ตึก ${bs.building}`}</span>
-                                                    <span class="text-xs font-bold text-indigo-600">${bs.qty}</span>
-                                                </div>
-                                            </button>
-                                        `).join('')}
+                                    <div class="border-t border-slate-100 pt-2.5 space-y-1.5">
+                                        ${types.length === 0
+                                            ? `<div class="text-xs text-slate-400 py-2 text-center">ยังไม่มีรายการลงยอดของแผนก ${escapeHtml(dept)}</div>`
+                                            : types.map(([name, qty]) => `<div class="flex items-center justify-between text-sm px-3 py-1.5 rounded-xl bg-slate-50"><span class="font-medium text-slate-700 truncate pr-2">${escapeHtml(name)}</span><span class="font-bold ${meta.accent} shrink-0">${qty} ชิ้น</span></div>`).join('')
+                                        }
                                     </div>
-                                ` : ''}
-                                <div class="border-t border-slate-100 pt-3 space-y-1.5">
-                                    ${types.length === 0
-                                        ? `<div class="text-xs text-slate-400 py-3 text-center">ไม่มีรายการส่งผ้าของแผนก ${dept}</div>`
-                                        : types.map(([name, qty]) => `<div class="flex items-center justify-between text-sm px-3 py-2 rounded-xl bg-slate-50"><span class="font-medium text-slate-700 truncate">${escapeHtml(name)}</span><span class="font-bold ${meta.accent} shrink-0">${qty} ชิ้น</span></div>`).join('')
-                                    }
-                                </div>
-                            </section>
-                        `).join('')}
+                                </section>`;
+                            }).join('')}
+                        </div>
                     </div>
 
                     <div class="flex flex-wrap items-center justify-between gap-3 bg-white p-3.5 sm:p-4 rounded-2xl border border-slate-100">
                         <div class="flex flex-wrap items-center gap-2">
-                            <select onchange="laundryDeptFilter=this.value;if(this.value!=='HK')laundryHkBuildingFilter='ALL';renderView();" class="px-3 py-1.5 rounded-xl border border-slate-200 text-sm bg-white">
-                                <option value="ALL" ${laundryDeptFilter === 'ALL' ? 'selected' : ''}>ตาราง: ทุกแผนก</option>
-                                ${LAUNDRY_DEPTS.map(d => `<option value="${d}" ${laundryDeptFilter === d ? 'selected' : ''}>ตาราง: ${d}</option>`).join('')}
-                            </select>
-                            <select onchange="laundryDeptFilter='HK';laundryHkBuildingFilter=this.value;renderView();" class="px-3 py-1.5 rounded-xl border border-slate-200 text-sm bg-white">
-                                <option value="ALL" ${laundryHkBuildingFilter === 'ALL' ? 'selected' : ''}>ตึก HK: ทุกตึก</option>
-                                ${HK_BUILDINGS.map(b => `<option value="${b}" ${laundryHkBuildingFilter === b ? 'selected' : ''}>${b === 'Villa' ? 'Villa' : `ตึก ${b}`}</option>`).join('')}
+                            <select onchange="uniformDeptFilter=this.value;renderView();" class="px-3 py-1.5 rounded-xl border border-slate-200 text-sm bg-white">
+                                <option value="ALL" ${uniformDeptFilter === 'ALL' ? 'selected' : ''}>แผนก: ทุกแผนก</option>
+                                ${allDeptNames.map(d => `<option value="${escapeHtml(d)}" ${uniformDeptFilter === d ? 'selected' : ''}>แผนก: ${escapeHtml(d)}</option>`).join('')}
                             </select>
                         </div>
-                        <div class="text-sm font-bold text-indigo-600">รวมในตาราง: ${tableTotalQty} ชิ้น</div>
+                        <div class="text-sm font-bold text-cyan-700">รวมในตาราง: ${tableTotalQty} ชิ้น</div>
                     </div>
 
                     <div class="bg-white rounded-2xl border border-slate-100 overflow-hidden">
                         <div class="overflow-x-auto">
-                            <table class="w-full text-sm text-left min-w-[700px]">
+                            <table class="w-full text-sm text-left min-w-[640px]">
                                 <thead class="bg-slate-50 text-slate-500 text-xs">
-                                    <tr><th class="p-3.5 whitespace-nowrap">วันที่</th><th class="p-3.5 whitespace-nowrap">เวลา</th><th class="p-3.5 whitespace-nowrap">แผนก</th><th class="p-3.5 whitespace-nowrap">ตึก/โซน</th><th class="p-3.5 whitespace-nowrap">รายการผ้า</th><th class="p-3.5 text-right whitespace-nowrap">จำนวน</th><th class="p-3.5 whitespace-nowrap">ผู้บันทึก</th><th class="p-3.5 text-right whitespace-nowrap">จัดการ</th></tr>
+                                    <tr>
+                                        <th class="p-3.5 whitespace-nowrap">วันที่</th>
+                                        <th class="p-3.5 whitespace-nowrap">เวลา</th>
+                                        <th class="p-3.5 whitespace-nowrap">แผนก</th>
+                                        <th class="p-3.5 whitespace-nowrap">รายการชุด</th>
+                                        <th class="p-3.5 text-right whitespace-nowrap">ยอด (ชิ้น)</th>
+                                        <th class="p-3.5 text-right whitespace-nowrap">จัดการ</th>
+                                    </tr>
                                 </thead>
                                 <tbody class="divide-y divide-slate-100">
-                                    ${tableRows.length === 0 ? '<tr><td colspan="8" class="p-8 text-center text-slate-400">ไม่มีรายการส่งผ้า</td></tr>' : tableRows.map(l => {
-                                        const dept = l.dept || 'HK';
-                                        const meta = DEPT_META[dept] || DEPT_META.HK;
-                                        const bVal = normalizeHkBuilding(l.building);
-                                        const buildingLabel = dept === 'HK' ? (bVal === 'Villa' ? 'Villa' : `ตึก ${bVal}`) : '-';
+                                    ${tableRows.length === 0 ? '<tr><td colspan="6" class="p-8 text-center text-slate-400">ยังไม่มีรายการลงยูนิฟอร์ม</td></tr>' : tableRows.map(u => {
+                                        const dept = String(u.dept || '-').trim();
+                                        const dMeta = DEPT_META[dept] || { badge: 'bg-cyan-50 text-cyan-700' };
                                         return `
                                         <tr>
-                                            <td class="p-3.5 whitespace-nowrap">${escapeHtml(l.date)}</td>
-                                            <td class="p-3.5 text-slate-500 whitespace-nowrap">${escapeHtml(l.time || '-')}</td>
-                                            <td class="p-3.5 whitespace-nowrap"><span class="px-2 py-0.5 text-xs font-bold rounded-lg ${meta.badge}">${escapeHtml(dept)}</span></td>
-                                            <td class="p-3.5 text-xs font-semibold text-slate-700 whitespace-nowrap">${escapeHtml(buildingLabel)}</td>
-                                            <td class="p-3.5 font-semibold whitespace-nowrap">${escapeHtml(l.itemName)}</td>
-                                            <td class="p-3.5 text-right font-bold text-indigo-600 whitespace-nowrap">${l.quantity}</td>
-                                            <td class="p-3.5 text-slate-600 whitespace-nowrap">${escapeHtml(l.userName)}</td>
+                                            <td class="p-3.5 whitespace-nowrap">${escapeHtml(u.date)}</td>
+                                            <td class="p-3.5 text-slate-500 whitespace-nowrap">${escapeHtml(u.time || '-')}</td>
+                                            <td class="p-3.5 whitespace-nowrap"><span class="px-2 py-0.5 text-xs font-bold rounded-lg ${dMeta.badge}">${escapeHtml(dept)}</span></td>
+                                            <td class="p-3.5 font-semibold whitespace-nowrap">${escapeHtml(u.itemName)}${u.note ? `<div class="text-[11px] text-slate-400 font-normal">${escapeHtml(u.note)}</div>` : ''}</td>
+                                            <td class="p-3.5 text-right font-bold text-cyan-700 whitespace-nowrap">${u.quantity}</td>
                                             <td class="p-3.5 text-right space-x-1 whitespace-nowrap">
-                                                <button onclick="openLaundryModal('${l.id}')" class="px-2.5 py-1 text-xs bg-indigo-50 text-indigo-700 rounded-lg">แก้ไข</button>
-                                                ${isAdmin ? `<button onclick="deleteLaundry('${l.id}')" class="px-2.5 py-1 text-xs bg-rose-50 text-rose-600 rounded-lg">ลบ</button>` : ''}
+                                                <button type="button" onclick="openUniformModal('${u.id}')" class="px-2.5 py-1 text-xs bg-indigo-50 text-indigo-700 rounded-lg">แก้ไข</button>
+                                                ${isAdmin ? `<button type="button" onclick="deleteUniform('${u.id}')" class="px-2.5 py-1 text-xs bg-rose-50 text-rose-600 rounded-lg">ลบ</button>` : ''}
                                             </td>
                                         </tr>`;
                                     }).join('')}
