@@ -161,8 +161,12 @@
                 </div>
                 <button type="button" onclick="closeModal('building-detail-modal')" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100"><i data-lucide="x" class="w-5 h-5"></i></button>
             </div>
-            <div id="building-detail-body" class="p-5 max-h-[60vh] overflow-y-auto space-y-2"></div>
-            <div class="px-5 py-3 bg-slate-50 border-t border-slate-100 flex justify-end gap-2">
+            <div id="building-detail-body" class="p-5 space-y-3 max-h-[65vh] overflow-y-auto"></div>
+            <div class="px-5 py-3 bg-slate-50 border-t border-slate-100 flex flex-wrap justify-end gap-2">
+                <button type="button" onclick="downloadDeptDetailImage()" class="px-4 py-2 text-sm font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-xl inline-flex items-center gap-1.5 mr-auto">
+                    <i data-lucide="image-down" class="w-4 h-4"></i>
+                    <span>บันทึกรูป</span>
+                </button>
                 <button type="button" onclick="closeModal('building-detail-modal')" class="px-4 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-200 rounded-xl">ปิด</button>
                 <button type="button" id="building-detail-add-btn" class="px-4 py-2 text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl">+ ส่งผ้าเพิ่ม</button>
             </div>
@@ -2570,6 +2574,125 @@
                 </div>
             `;
             openModal('building-detail-modal');
+        }
+
+        function downloadDeptDetailImage() {
+            const dept = laundryDetailDept || 'HK';
+            const building = laundryDetailBuilding || 'ALL';
+            const dayRows = laundryDateFilter ? state.laundry.filter(l => l.date === laundryDateFilter) : state.laundry;
+            const deptRows = dayRows.filter(l => (l.dept || 'HK') === dept);
+            const targetRows = (dept === 'HK' && building !== 'ALL')
+                ? deptRows.filter(l => normalizeHkBuilding(l.building) === building)
+                : deptRows;
+
+            const totals = new Map();
+            targetRows.forEach(l => totals.set(l.itemName, (totals.get(l.itemName) || 0) + Number(l.quantity || 0)));
+            const sorted = Array.from(totals.entries()).sort((a, b) => compareLaundryByAdminOrder(dept, a, b));
+            const sumAll = sorted.reduce((s, [, q]) => s + q, 0);
+
+            const bldLabel = dept === 'HK' ? (building === 'ALL' ? 'รวมทุกตึก' : `ตึก ${building}`) : '';
+            const titleText = `รายละเอียดผ้าแผนก ${dept}${bldLabel ? ` (${bldLabel})` : ''}`;
+            const dateText = laundryDateFilter ? formatThaiDateShort(laundryDateFilter) : 'ทุกวัน';
+
+            const scale = 2;
+            const width = 520;
+            const rowH = 44;
+            const rowGap = 10;
+            const headerH = 112;
+            const footerH = 74;
+            const bodyH = sorted.length ? (sorted.length * (rowH + rowGap)) : 60;
+            const height = headerH + bodyH + footerH;
+
+            const canvas = document.createElement('canvas');
+            canvas.width = width * scale;
+            canvas.height = height * scale;
+            const ctx = canvas.getContext('2d');
+            ctx.scale(scale, scale);
+
+            const roundRect = (x, y, w, h, r, fill, stroke) => {
+                ctx.beginPath();
+                ctx.moveTo(x + r, y);
+                ctx.arcTo(x + w, y, x + w, y + h, r);
+                ctx.arcTo(x + w, y + h, x, y + h, r);
+                ctx.arcTo(x, y + h, x, y, r);
+                ctx.arcTo(x, y, x + w, y, r);
+                ctx.closePath();
+                if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+                if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = 1; ctx.stroke(); }
+            };
+
+            // Background
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, width, height);
+
+            // Top Accent Bar
+            ctx.fillStyle = '#2563eb';
+            ctx.fillRect(0, 0, width, 6);
+
+            // Header
+            ctx.fillStyle = '#0f172a';
+            ctx.font = 'bold 21px "Noto Sans Thai", "Inter", sans-serif';
+            ctx.textAlign = 'left';
+            ctx.fillText(titleText, 24, 44);
+
+            ctx.fillStyle = '#64748b';
+            ctx.font = '500 14px "Noto Sans Thai", "Inter", sans-serif';
+            ctx.fillText(`${dateText} · รวมทั้งหมด ${sumAll} ผืน`, 24, 68);
+
+            // Divider
+            ctx.strokeStyle = '#e2e8f0';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(24, 88);
+            ctx.lineTo(width - 24, 88);
+            ctx.stroke();
+
+            // Rows
+            let y = headerH - 6;
+            if (!sorted.length) {
+                ctx.fillStyle = '#94a3b8';
+                ctx.font = '500 15px "Noto Sans Thai", "Inter", sans-serif';
+                ctx.textAlign = 'center';
+                ctx.fillText('ยังไม่มีรายการผ้า', width / 2, y + 26);
+            } else {
+                sorted.forEach(([name, qty]) => {
+                    roundRect(24, y, width - 48, rowH, 12, '#f8fafc', '#e2e8f0');
+                    ctx.fillStyle = '#1e293b';
+                    ctx.font = '600 15px "Noto Sans Thai", "Inter", sans-serif';
+                    ctx.textAlign = 'left';
+                    ctx.fillText(name, 40, y + 27);
+
+                    ctx.fillStyle = '#4338ca';
+                    ctx.font = 'bold 16px "Noto Sans Thai", "Inter", sans-serif';
+                    ctx.textAlign = 'right';
+                    ctx.fillText(`${qty} ผืน`, width - 40, y + 27);
+                    y += rowH + rowGap;
+                });
+            }
+
+            // Total Bar
+            const totalY = height - footerH + 6;
+            roundRect(24, totalY, width - 48, 46, 12, '#eff6ff', '#bfdbfe');
+            ctx.fillStyle = '#1e3a8a';
+            ctx.font = 'bold 15px "Noto Sans Thai", "Inter", sans-serif';
+            ctx.textAlign = 'left';
+            ctx.fillText('ยอดรวมทั้งหมด', 40, totalY + 29);
+
+            ctx.fillStyle = '#1d4ed8';
+            ctx.font = 'bold 18px "Noto Sans Thai", "Inter", sans-serif';
+            ctx.textAlign = 'right';
+            ctx.fillText(`${sumAll} ผืน`, width - 40, totalY + 29);
+
+            // Download PNG
+            const fileDate = laundryDateFilter || getTodayStr();
+            const safeBld = dept === 'HK' ? `-${building}` : '';
+            const a = document.createElement('a');
+            a.download = `laundry-${dept}${safeBld}-${fileDate}.png`;
+            a.href = canvas.toDataURL('image/png');
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            showToast('บันทึกรูปภาพเรียบร้อยแล้ว');
         }
 
         function renderView() {
