@@ -166,9 +166,35 @@
 
     <!-- Main App -->
     <div id="app-shell" class="hidden min-h-dvh flex flex-col lg:flex-row">
-        <aside class="w-full lg:w-64 xl:w-72 bg-white border-b lg:border-b-0 lg:border-r border-slate-200 flex flex-col justify-between shrink-0 lg:sticky lg:top-0 lg:h-dvh">
-            <div>
-                <div class="p-4 flex items-center justify-between border-b border-slate-100">
+        <!-- Mobile Drawer Backdrop -->
+        <div id="mobile-nav-backdrop" onclick="closeMobileNav()" class="fixed inset-0 z-40 bg-slate-900/40 backdrop-blur-[1px] hidden lg:hidden"></div>
+
+        <!-- Mobile Top Bar (only visible on < lg) -->
+        <div class="lg:hidden bg-white border-b border-slate-200 px-3.5 py-3 flex items-center justify-between gap-2.5 sticky top-0 z-30 shrink-0">
+            <div class="flex items-center gap-2.5 min-w-0">
+                <button type="button" onclick="toggleMobileNav()" class="p-2 -ml-1 rounded-lg text-slate-700 hover:bg-slate-100 shrink-0" aria-label="เปิดเมนู">
+                    <i data-lucide="menu" class="w-5 h-5"></i>
+                </button>
+                <div class="flex items-center gap-2.5 min-w-0">
+                    <div class="w-8 h-8 rounded-xl bg-brand-600 text-white flex items-center justify-center shrink-0">
+                        <i data-lucide="package-check" class="w-4 h-4"></i>
+                    </div>
+                    <div class="min-w-0">
+                        <div class="text-sm font-bold text-slate-900 truncate">Laundry Report</div>
+                        <div id="mobile-role-badge" class="text-[10px] font-semibold text-brand-600 leading-tight">ADMIN</div>
+                    </div>
+                </div>
+            </div>
+            <button type="button" onclick="logout()" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-rose-600 bg-rose-50 hover:bg-rose-100 shrink-0">
+                <i data-lucide="log-out" class="w-3.5 h-3.5"></i>
+                <span>ออก</span>
+            </button>
+        </div>
+
+        <!-- Sidebar Drawer (Separate Left Layer on Mobile, Sticky on Desktop) -->
+        <aside id="app-sidebar" class="fixed inset-y-0 left-0 z-50 w-64 max-w-[82vw] h-dvh max-h-dvh overflow-hidden bg-white border-r border-slate-200 flex flex-col justify-between shrink-0 shadow-2xl transform -translate-x-full transition-transform duration-200 ease-out lg:translate-x-0 lg:shadow-none lg:sticky lg:top-0 lg:h-dvh lg:w-64 xl:w-72">
+            <div class="flex flex-col min-h-0 flex-1 overflow-y-auto overscroll-contain touch-pan-y" style="-webkit-overflow-scrolling: touch;">
+                <div class="p-4 flex items-center justify-between gap-2.5 border-b border-slate-100 shrink-0">
                     <div class="flex items-center gap-2.5 min-w-0">
                         <div class="w-9 h-9 rounded-xl bg-brand-600 text-white flex items-center justify-center shrink-0">
                             <i data-lucide="package-check" class="w-5 h-5"></i>
@@ -178,37 +204,36 @@
                             <div id="role-badge" class="text-[11px] font-semibold text-brand-600">ADMIN</div>
                         </div>
                     </div>
-                    <button type="button" onclick="toggleMobileNav()" class="lg:hidden p-2 rounded-lg text-slate-500 hover:bg-slate-100" aria-label="เปิดปิดเมนู">
-                        <i data-lucide="menu" class="w-5 h-5"></i>
+                    <button type="button" onclick="closeMobileNav()" class="lg:hidden p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 shrink-0" aria-label="ปิดเมนู">
+                        <i data-lucide="x" class="w-5 h-5"></i>
                     </button>
                 </div>
 
-                <nav id="nav-menu" class="p-3 space-y-1 hidden lg:block">
-                    <button type="button" data-nav="dashboard" onclick="setView('dashboard')" class="nav-btn w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-50">
+                <nav id="nav-menu" class="p-3 space-y-1 text-left">
+                    <button type="button" data-nav="dashboard" onclick="setView('dashboard')" class="nav-btn w-full flex items-center justify-start text-left gap-2.5 px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-50">
                         <i data-lucide="layout-dashboard" class="w-4 h-4 shrink-0"></i> ภาพรวม
                     </button>
-                    <button type="button" data-nav="inventory" onclick="setView('inventory')" class="nav-btn w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-50">
+                    <button type="button" data-nav="inventory" onclick="setView('inventory')" class="nav-btn w-full flex items-center justify-start text-left gap-2.5 px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-50">
                         <i data-lucide="boxes" class="w-4 h-4 shrink-0"></i> สต็อกสินค้า
                     </button>
-                    <button type="button" data-nav="transactions" onclick="setView('transactions')" class="nav-btn w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-50">
+                    <button type="button" data-nav="transactions" onclick="setView('transactions')" class="nav-btn w-full flex items-center justify-start text-left gap-2.5 px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-50">
                         <i data-lucide="history" class="w-4 h-4 shrink-0"></i> ประวัติรับ-เบิก
                     </button>
-                    <button type="button" data-nav="laundry" onclick="setView('laundry')" class="nav-btn w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-50">
+                    <button type="button" data-nav="laundry" onclick="setView('laundry')" class="nav-btn w-full flex items-center justify-start text-left gap-2.5 px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-50">
                         <i data-lucide="shirt" class="w-4 h-4 shrink-0"></i> นับส่งผ้ารายวัน
                     </button>
-                    <button type="button" data-nav="uniform" onclick="setView('uniform')" class="nav-btn w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-50">
+                    <button type="button" data-nav="uniform" onclick="setView('uniform')" class="nav-btn w-full flex items-center justify-start text-left gap-2.5 px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-50">
                         <i data-lucide="badge-check" class="w-4 h-4 shrink-0"></i> ลงยูนิฟอร์ม
                     </button>
-                    <button type="button" data-nav="uniform_hod" onclick="setView('uniform_hod')" class="nav-btn w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-50">
+                    <button type="button" data-nav="uniform_hod" onclick="setView('uniform_hod')" class="nav-btn w-full flex items-center justify-start text-left gap-2.5 px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-50">
                         <i data-lucide="award" class="w-4 h-4 shrink-0"></i> ยูนิฟอร์มHOD
                     </button>
-                    <button type="button" data-nav="wash_cycles" onclick="setView('wash_cycles')" class="nav-btn w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-50">
+                    <button type="button" data-nav="wash_cycles" onclick="setView('wash_cycles')" class="nav-btn w-full flex items-center justify-start text-left gap-2.5 px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-50">
                         <i data-lucide="loader" class="w-4 h-4 shrink-0"></i> รอบซักผ้า
                     </button>
                 </nav>
             </div>
-
-            <div id="sidebar-footer" class="p-3 border-t border-slate-100 space-y-2 hidden lg:block">
+            <div id="sidebar-footer" class="p-3 border-t border-slate-100 space-y-2 bg-white shrink-0">
                 <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-50">
                     <div class="min-w-0">
                         <div id="sync-status-text" class="text-[11px] font-semibold text-emerald-600">พร้อมใช้งาน</div>
@@ -217,7 +242,10 @@
                     </div>
                     <button type="button" onclick="syncNow()" class="px-2.5 py-1 text-xs font-semibold bg-white border border-slate-200 hover:bg-slate-100 rounded-lg shrink-0">ซิงค์</button>
                 </div>
-                <button type="button" onclick="logout()" class="w-full py-2 px-3 text-xs font-semibold text-rose-600 hover:bg-rose-50 rounded-xl transition">ออกจากระบบ</button>
+                <button type="button" onclick="logout()" class="w-full py-2.5 px-3 text-xs font-semibold text-rose-600 bg-rose-50 hover:bg-rose-100 rounded-xl transition flex items-center justify-center gap-1.5">
+                    <i data-lucide="log-out" class="w-4 h-4"></i>
+                    <span>ออกจากระบบ</span>
+                </button>
             </div>
         </aside>
 
@@ -245,14 +273,23 @@
             <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
                 <div>
                     <h3 class="text-base font-bold text-slate-900">ตั้งค่าดาวน์โหลด PDF</h3>
-                    <p class="text-xs text-slate-500">เลือกวันที่และประเภทผ้าที่ต้องการสรุป</p>
+                    <p class="text-xs text-slate-500">เลือกช่วงวันที่ (แบ่งย่อยเป็นรายวัน) และประเภทผ้า</p>
                 </div>
                 <button type="button" onclick="closeModal('pdf-export-modal')" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100"><i data-lucide="x" class="w-5 h-5"></i></button>
             </div>
             <form id="pdf-export-form" class="p-5 space-y-4">
-                <div>
-                    <label class="block text-xs font-semibold text-slate-700 mb-1">ประจำวันที่ *</label>
-                    <input type="date" id="pdf-export-date" required class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm bg-white">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">ตั้งแต่วันที่ *</label>
+                        <input type="date" id="pdf-export-start-date" required class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm bg-white">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">ถึงวันที่ *</label>
+                        <input type="date" id="pdf-export-end-date" required class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm bg-white">
+                    </div>
+                </div>
+                <div class="flex justify-end -mt-2">
+                    <button type="button" onclick="setPdfRangeCurrentMonth()" class="text-[11px] font-semibold text-brand-600 hover:underline">ตั้งเป็นวันที่ 1 - สิ้นเดือนนี้</button>
                 </div>
                 <div class="space-y-2">
                     <div class="text-xs font-semibold text-slate-700">เลือกประเภทผ้าที่ต้องการดาวน์โหลด</div>
@@ -724,14 +761,27 @@
             el.textContent = text;
             el.className = `text-[11px] font-semibold ${color}`;
         }
+        function setPdfRangeCurrentMonth() {
+            const now = new Date();
+            const firstDay = new Date(now.getFullYear(), now.getMonth(), 1);
+            const lastDay = new Date(now.getFullYear(), now.getMonth() + 1, 0);
+            const startInput = document.getElementById('pdf-export-start-date');
+            const endInput = document.getElementById('pdf-export-end-date');
+            if (startInput) startInput.value = getLocalDateStr(firstDay);
+            if (endInput) endInput.value = getLocalDateStr(lastDay);
+        }
         function openPdfExportModal() {
-            const dateInput = document.getElementById('pdf-export-date');
-            if (dateInput) dateInput.value = getTodayStr();
+            setPdfRangeCurrentMonth();
             openModal('pdf-export-modal');
         }
         document.getElementById('pdf-export-form').addEventListener('submit', (e) => {
             e.preventDefault();
-            const targetDate = document.getElementById('pdf-export-date').value || getTodayStr();
+            const startDate = document.getElementById('pdf-export-start-date').value || getTodayStr();
+            const endDate = document.getElementById('pdf-export-end-date').value || startDate;
+            if (startDate > endDate) {
+                showToast('วันที่เริ่มต้นต้องไม่มากกว่าวันที่สิ้นสุด', 'warning');
+                return;
+            }
             const opts = {
                 laundry: document.getElementById('pdf-opt-laundry').checked,
                 uniform: document.getElementById('pdf-opt-uniform').checked,
@@ -743,38 +793,29 @@
                 return;
             }
             closeModal('pdf-export-modal');
-            exportCurrentViewToPdf(targetDate, opts);
+            exportCurrentViewToPdf(startDate, endDate, opts);
         });
-        function exportCurrentViewToPdf(selectedDate = null, opts = { laundry: true, uniform: true, hod: true, wash: false }) {
-            const targetDate = selectedDate || getTodayStr();
+        function getDateListInRange(startStr, endStr) {
+            const list = [];
+            const [sy, sm, sd] = startStr.split('-').map(Number);
+            const [ey, em, ed] = endStr.split('-').map(Number);
+            const cur = new Date(sy, sm - 1, sd);
+            const end = new Date(ey, em - 1, ed);
+            while (cur <= end) {
+                list.push(getLocalDateStr(cur));
+                cur.setDate(cur.getDate() + 1);
+            }
+            return list;
+        }
+        function exportCurrentViewToPdf(startDate = null, endDate = null, opts = { laundry: true, uniform: true, hod: true, wash: false }) {
+            const sDate = startDate || getTodayStr();
+            const eDate = endDate || sDate;
+            const dateList = getDateListInRange(sDate, eDate);
             const userName = escapeHtml(currentUser?.name || currentUser?.loginId || '-');
             const nowText = `${formatThaiDateShort(getTodayStr())} เวลา ${getNowTimeStr()} น.`;
-            const dateTitle = formatThaiDateShort(targetDate);
-
-            // 1) สรุปยอดนับส่งผ้ารายวัน แยกตามแผนก
-            const laundryRows = (state.laundry || []).filter(l => l.date === targetDate);
-            const laundryTotal = laundryRows.reduce((s, l) => s + Number(l.quantity || 0), 0);
-            const laundryDeptSections = LAUNDRY_DEPTS.map(dept => {
-                const rows = laundryRows.filter(l => (l.dept || 'HK') === dept);
-                const itemMap = new Map();
-                rows.forEach(r => {
-                    const key = r.itemName || 'ไม่ระบุ';
-                    itemMap.set(key, (itemMap.get(key) || 0) + Number(r.quantity || 0));
-                });
-                const sorted = Array.from(itemMap.entries()).sort((a, b) => compareLaundryByAdminOrder(dept, a, b));
-                const deptSum = sorted.reduce((s, [, q]) => s + q, 0);
-                return `
-                    <tr>
-                        <td style="font-weight:700; width:14%;">${escapeHtml(dept)}</td>
-                        <td style="width:68%;">
-                            ${sorted.length
-                                ? sorted.map(([name, qty]) => `<span style="display:inline-block; margin-right:10px; margin-bottom:2px;">• ${escapeHtml(name)}: <b>${qty}</b></span>`).join('')
-                                : '<span style="color:#94a3b8;">ไม่มีรายการ</span>'}
-                        </td>
-                        <td style="text-align:right; font-weight:700; width:18%;">${deptSum} ชิ้น</td>
-                    </tr>
-                `;
-            }).join('');
+            const dateTitle = sDate === eDate
+                ? formatThaiDateShort(sDate)
+                : `${formatThaiDateShort(sDate)} - ${formatThaiDateShort(eDate)}`;
 
             const buildUniformSummaryTable = (rows, deptOrder, typeOrder, emptyText) => {
                 const deptMap = new Map();
@@ -810,107 +851,161 @@
                 return tableRows || `<tr><td colspan="3" style="text-align:center; color:#94a3b8;">${emptyText}</td></tr>`;
             };
 
-            const uniformRows = (state.uniforms || []).filter(u => u.date === targetDate);
-            const uniformTotal = uniformRows.reduce((s, u) => s + Number(u.quantity || 0), 0);
-            const uniformTableRows = buildUniformSummaryTable(
-                uniformRows,
-                state.uniformDepts || DEFAULT_UNIFORM_DEPTS,
-                state.uniformTypes || DEFAULT_UNIFORM_PRESETS,
-                'ไม่มียอดส่งยูนิฟอร์ม'
-            );
+            let grandLaundryTotal = 0;
+            let grandUniformTotal = 0;
+            let grandHodTotal = 0;
+            let grandWashRounds = 0;
 
-            const hodRows = (state.uniformsHod || []).filter(u => u.date === targetDate);
-            const hodTotal = hodRows.reduce((s, u) => s + Number(u.quantity || 0), 0);
-            const hodTableRows = buildUniformSummaryTable(
-                hodRows,
-                state.uniformHodDepts || DEFAULT_UNIFORM_DEPTS,
-                state.uniformHodTypes || DEFAULT_UNIFORM_PRESETS,
-                'ไม่มียอดส่งยูนิฟอร์ม HOD'
-            );
+            const dailyHtmlBlocks = dateList.map(targetDate => {
+                const laundryRows = (state.laundry || []).filter(l => l.date === targetDate);
+                const laundryTotal = laundryRows.reduce((s, l) => s + Number(l.quantity || 0), 0);
+                grandLaundryTotal += laundryTotal;
 
-            const washRows = (state.washCycles || []).filter(w => w.date === targetDate);
-            const washTotalRounds = washRows.length;
-            const washCatMap = new Map();
-            washRows.forEach(w => {
-                const cat = w.category || 'ไม่ระบุประเภท';
-                if (!washCatMap.has(cat)) washCatMap.set(cat, { rounds: 0, qty: 0 });
-                const entry = washCatMap.get(cat);
-                entry.rounds += 1;
-                entry.qty += Number(w.quantity || 0);
-            });
-            const washTableRows = Array.from(washCatMap.entries()).map(([cat, info]) => `
-                <tr>
-                    <td style="font-weight:700;">${escapeHtml(cat)}</td>
-                    <td style="text-align:right;">${info.rounds} รอบ</td>
-                    <td style="text-align:right;">${info.qty} ชิ้น/ชุด</td>
-                </tr>
-            `).join('') || '<tr><td colspan="3" style="text-align:center; color:#94a3b8;">ไม่มีรายการรอบซักผ้า</td></tr>';
+                const uniformRows = (state.uniforms || []).filter(u => u.date === targetDate);
+                const uniformTotal = uniformRows.reduce((s, u) => s + Number(u.quantity || 0), 0);
+                grandUniformTotal += uniformTotal;
+
+                const hodRows = (state.uniformsHod || []).filter(u => u.date === targetDate);
+                const hodTotal = hodRows.reduce((s, u) => s + Number(u.quantity || 0), 0);
+                grandHodTotal += hodTotal;
+
+                const washRows = (state.washCycles || []).filter(w => w.date === targetDate);
+                const washTotalRounds = washRows.length;
+                grandWashRounds += washTotalRounds;
+
+                const hasAnyData = (opts.laundry && laundryRows.length)
+                    || (opts.uniform && uniformRows.length)
+                    || (opts.hod && hodRows.length)
+                    || (opts.wash && washRows.length);
+
+                if (dateList.length > 1 && !hasAnyData) {
+                    return '';
+                }
+
+                const sectionBlocks = [];
+                let secNo = 1;
+                if (opts.laundry) {
+                    const laundryDeptSections = LAUNDRY_DEPTS.map(dept => {
+                        const rows = laundryRows.filter(l => (l.dept || 'HK') === dept);
+                        const itemMap = new Map();
+                        rows.forEach(r => {
+                            const key = r.itemName || 'ไม่ระบุ';
+                            itemMap.set(key, (itemMap.get(key) || 0) + Number(r.quantity || 0));
+                        });
+                        const sorted = Array.from(itemMap.entries()).sort((a, b) => compareLaundryByAdminOrder(dept, a, b));
+                        const deptSum = sorted.reduce((s, [, q]) => s + q, 0);
+                        return `
+                            <tr>
+                                <td style="font-weight:700; width:14%;">${escapeHtml(dept)}</td>
+                                <td style="width:68%;">
+                                    ${sorted.length
+                                        ? sorted.map(([name, qty]) => `<span style="display:inline-block; margin-right:10px; margin-bottom:2px;">• ${escapeHtml(name)}: <b>${qty}</b></span>`).join('')
+                                        : '<span style="color:#94a3b8;">ไม่มีรายการ</span>'}
+                                </td>
+                                <td style="text-align:right; font-weight:700; width:18%;">${deptSum} ชิ้น</td>
+                            </tr>
+                        `;
+                    }).join('');
+                    sectionBlocks.push(`
+                        <div style="margin-top:8px;">
+                            <div style="font-size:12px; font-weight:700; color:#1e3a8a; margin-bottom:3px;">${secNo++}. นับส่งผ้ารายวัน แยกตามแผนก</div>
+                            <table class="pdf-table">
+                                <thead><tr><th>แผนก</th><th>รายละเอียดรายการผ้า</th><th style="text-align:right;">ยอดรวม</th></tr></thead>
+                                <tbody>
+                                    ${laundryDeptSections}
+                                    <tr><td colspan="2" style="text-align:right; font-weight:700; background:#eff6ff;">รวมผ้าส่งวันนี้</td><td style="text-align:right; font-weight:700; background:#eff6ff; color:#1d4ed8;">${laundryTotal} ชิ้น</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    `);
+                }
+                if (opts.uniform) {
+                    const uniformTableRows = buildUniformSummaryTable(
+                        uniformRows,
+                        state.uniformDepts || DEFAULT_UNIFORM_DEPTS,
+                        state.uniformTypes || DEFAULT_UNIFORM_PRESETS,
+                        'ไม่มียอดส่งยูนิฟอร์ม'
+                    );
+                    sectionBlocks.push(`
+                        <div style="margin-top:10px;">
+                            <div style="font-size:12px; font-weight:700; color:#1e3a8a; margin-bottom:3px;">${secNo++}. ยูนิฟอร์ม แยกตามแผนก</div>
+                            <table class="pdf-table">
+                                <thead><tr><th>แผนก</th><th>รายละเอียดชนิดชุด</th><th style="text-align:right;">ยอดรวม</th></tr></thead>
+                                <tbody>
+                                    ${uniformTableRows}
+                                    <tr><td colspan="2" style="text-align:right; font-weight:700; background:#eff6ff;">รวมยูนิฟอร์มวันนี้</td><td style="text-align:right; font-weight:700; background:#eff6ff; color:#1d4ed8;">${uniformTotal} ชุด</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    `);
+                }
+                if (opts.hod) {
+                    const hodTableRows = buildUniformSummaryTable(
+                        hodRows,
+                        state.uniformHodDepts || DEFAULT_UNIFORM_DEPTS,
+                        state.uniformHodTypes || DEFAULT_UNIFORM_PRESETS,
+                        'ไม่มียอดส่งยูนิฟอร์ม HOD'
+                    );
+                    sectionBlocks.push(`
+                        <div style="margin-top:10px;">
+                            <div style="font-size:12px; font-weight:700; color:#047857; margin-bottom:3px;">${secNo++}. ยูนิฟอร์ม HOD แยกตามแผนก</div>
+                            <table class="pdf-table">
+                                <thead><tr><th>แผนก</th><th>รายละเอียดชนิดชุด HOD</th><th style="text-align:right;">ยอดรวม</th></tr></thead>
+                                <tbody>
+                                    ${hodTableRows}
+                                    <tr><td colspan="2" style="text-align:right; font-weight:700; background:#ecfdf5;">รวมยูนิฟอร์ม HOD วันนี้</td><td style="text-align:right; font-weight:700; background:#ecfdf5; color:#047857;">${hodTotal} ชุด</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    `);
+                }
+                if (opts.wash) {
+                    const washCatMap = new Map();
+                    washRows.forEach(w => {
+                        const cat = w.category || 'ไม่ระบุประเภท';
+                        if (!washCatMap.has(cat)) washCatMap.set(cat, { rounds: 0, qty: 0 });
+                        const entry = washCatMap.get(cat);
+                        entry.rounds += 1;
+                        entry.qty += Number(w.quantity || 0);
+                    });
+                    const washTableRows = Array.from(washCatMap.entries()).map(([cat, info]) => `
+                        <tr>
+                            <td style="font-weight:700;">${escapeHtml(cat)}</td>
+                            <td style="text-align:right;">${info.rounds} รอบ</td>
+                            <td style="text-align:right;">${info.qty} ชิ้น/ชุด</td>
+                        </tr>
+                    `).join('') || '<tr><td colspan="3" style="text-align:center; color:#94a3b8;">ไม่มีรายการรอบซักผ้า</td></tr>';
+                    sectionBlocks.push(`
+                        <div style="margin-top:10px;">
+                            <div style="font-size:12px; font-weight:700; color:#0e7490; margin-bottom:3px;">${secNo++}. รอบซักผ้า แยกตามประเภทผ้า</div>
+                            <table class="pdf-table">
+                                <thead><tr><th>ประเภทผ้า</th><th style="text-align:right;">จำนวนรอบ</th><th style="text-align:right;">ยอดชิ้น/ชุด</th></tr></thead>
+                                <tbody>
+                                    ${washTableRows}
+                                    <tr><td style="text-align:right; font-weight:700; background:#ecfeff;">รวมรอบซักวันนี้</td><td style="text-align:right; font-weight:700; background:#ecfeff; color:#0e7490;">${washTotalRounds} รอบ</td><td style="background:#ecfeff;"></td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    `);
+                }
+
+                return `
+                    <div style="border:1px solid #cbd5e1; border-radius:10px; padding:10px 12px; margin-bottom:14px; page-break-inside:avoid;">
+                        <div style="font-size:13px; font-weight:700; color:#0f172a; background:#f1f5f9; padding:5px 10px; border-radius:6px; display:flex; justify-content:space-between; align-items:center;">
+                            <span>วันที่ ${escapeHtml(formatThaiDateShort(targetDate))}</span>
+                            <span style="font-size:11px; font-weight:600; color:#475569;">${escapeHtml(targetDate)}</span>
+                        </div>
+                        ${sectionBlocks.join('')}
+                    </div>
+                `;
+            }).filter(Boolean).join('');
 
             const summaryCards = [
-                opts.laundry ? `<div style="flex:1; border:1px solid #cbd5e1; border-radius:8px; padding:8px 12px; background:#eff6ff;"><div style="font-size:11px; color:#475569;">รวมผ้าส่งรายวัน</div><div style="font-size:16px; font-weight:700; color:#1d4ed8;">${laundryTotal} ชิ้น</div></div>` : '',
-                opts.uniform ? `<div style="flex:1; border:1px solid #cbd5e1; border-radius:8px; padding:8px 12px; background:#f8fafc;"><div style="font-size:11px; color:#475569;">รวมยูนิฟอร์ม</div><div style="font-size:16px; font-weight:700; color:#0f172a;">${uniformTotal} ชุด</div></div>` : '',
-                opts.hod ? `<div style="flex:1; border:1px solid #cbd5e1; border-radius:8px; padding:8px 12px; background:#ecfdf5;"><div style="font-size:11px; color:#475569;">รวมยูนิฟอร์ม HOD</div><div style="font-size:16px; font-weight:700; color:#047857;">${hodTotal} ชุด</div></div>` : '',
-                opts.wash ? `<div style="flex:1; border:1px solid #cbd5e1; border-radius:8px; padding:8px 12px; background:#ecfeff;"><div style="font-size:11px; color:#475569;">รวมรอบซักผ้า</div><div style="font-size:16px; font-weight:700; color:#0e7490;">${washTotalRounds} รอบ</div></div>` : ''
+                opts.laundry ? `<div style="flex:1; border:1px solid #cbd5e1; border-radius:8px; padding:8px 12px; background:#eff6ff;"><div style="font-size:11px; color:#475569;">รวมผ้าส่งทั้งหมด</div><div style="font-size:16px; font-weight:700; color:#1d4ed8;">${grandLaundryTotal} ชิ้น</div></div>` : '',
+                opts.uniform ? `<div style="flex:1; border:1px solid #cbd5e1; border-radius:8px; padding:8px 12px; background:#f8fafc;"><div style="font-size:11px; color:#475569;">รวมยูนิฟอร์มทั้งหมด</div><div style="font-size:16px; font-weight:700; color:#0f172a;">${grandUniformTotal} ชุด</div></div>` : '',
+                opts.hod ? `<div style="flex:1; border:1px solid #cbd5e1; border-radius:8px; padding:8px 12px; background:#ecfdf5;"><div style="font-size:11px; color:#475569;">รวมยูนิฟอร์ม HOD ทั้งหมด</div><div style="font-size:16px; font-weight:700; color:#047857;">${grandHodTotal} ชุด</div></div>` : '',
+                opts.wash ? `<div style="flex:1; border:1px solid #cbd5e1; border-radius:8px; padding:8px 12px; background:#ecfeff;"><div style="font-size:11px; color:#475569;">รวมรอบซักผ้าทั้งหมด</div><div style="font-size:16px; font-weight:700; color:#0e7490;">${grandWashRounds} รอบ</div></div>` : ''
             ].filter(Boolean).join('');
-
-            const sectionBlocks = [];
-            let secNo = 1;
-            if (opts.laundry) {
-                sectionBlocks.push(`
-                    <div style="margin-top:12px;">
-                        <div style="font-size:13px; font-weight:700; color:#1e3a8a; margin-bottom:4px;">${secNo++}. สรุปนับส่งผ้ารายวัน แยกตามแผนก</div>
-                        <table class="pdf-table">
-                            <thead><tr><th>แผนก</th><th>รายละเอียดรายการผ้า</th><th style="text-align:right;">ยอดรวม</th></tr></thead>
-                            <tbody>
-                                ${laundryDeptSections}
-                                <tr><td colspan="2" style="text-align:right; font-weight:700; background:#eff6ff;">รวมผ้าส่งทั้งหมด</td><td style="text-align:right; font-weight:700; background:#eff6ff; color:#1d4ed8;">${laundryTotal} ชิ้น</td></tr>
-                            </tbody>
-                        </table>
-                    </div>
-                `);
-            }
-            if (opts.uniform) {
-                sectionBlocks.push(`
-                    <div style="margin-top:14px;">
-                        <div style="font-size:13px; font-weight:700; color:#1e3a8a; margin-bottom:4px;">${secNo++}. สรุปยูนิฟอร์ม แยกตามแผนก</div>
-                        <table class="pdf-table">
-                            <thead><tr><th>แผนก</th><th>รายละเอียดชนิดชุด</th><th style="text-align:right;">ยอดรวม</th></tr></thead>
-                            <tbody>
-                                ${uniformTableRows}
-                                <tr><td colspan="2" style="text-align:right; font-weight:700; background:#eff6ff;">รวมยูนิฟอร์มทั้งหมด</td><td style="text-align:right; font-weight:700; background:#eff6ff; color:#1d4ed8;">${uniformTotal} ชุด</td></tr>
-                            </tbody>
-                        </table>
-                    </div>
-                `);
-            }
-            if (opts.hod) {
-                sectionBlocks.push(`
-                    <div style="margin-top:14px;">
-                        <div style="font-size:13px; font-weight:700; color:#047857; margin-bottom:4px;">${secNo++}. สรุปยูนิฟอร์ม HOD แยกตามแผนก</div>
-                        <table class="pdf-table">
-                            <thead><tr><th>แผนก</th><th>รายละเอียดชนิดชุด HOD</th><th style="text-align:right;">ยอดรวม</th></tr></thead>
-                            <tbody>
-                                ${hodTableRows}
-                                <tr><td colspan="2" style="text-align:right; font-weight:700; background:#ecfdf5;">รวมยูนิฟอร์ม HOD ทั้งหมด</td><td style="text-align:right; font-weight:700; background:#ecfdf5; color:#047857;">${hodTotal} ชุด</td></tr>
-                            </tbody>
-                        </table>
-                    </div>
-                `);
-            }
-            if (opts.wash) {
-                sectionBlocks.push(`
-                    <div style="margin-top:14px;">
-                        <div style="font-size:13px; font-weight:700; color:#0e7490; margin-bottom:4px;">${secNo++}. สรุปรอบซักผ้า แยกตามประเภทผ้า</div>
-                        <table class="pdf-table">
-                            <thead><tr><th>ประเภทผ้า</th><th style="text-align:right;">จำนวนรอบ</th><th style="text-align:right;">ยอดชิ้น/ชุด</th></tr></thead>
-                            <tbody>
-                                ${washTableRows}
-                                <tr><td style="text-align:right; font-weight:700; background:#ecfeff;">รวมรอบซักทั้งหมด</td><td style="text-align:right; font-weight:700; background:#ecfeff; color:#0e7490;">${washTotalRounds} รอบ</td><td style="background:#ecfeff;"></td></tr>
-                            </tbody>
-                        </table>
-                    </div>
-                `);
-            }
 
             let printArea = document.getElementById('pdf-print-area');
             if (!printArea) {
@@ -922,15 +1017,15 @@
                 <div class="pdf-header">
                     <div>
                         <div class="pdf-brand">Laundry Report</div>
-                        <div class="pdf-title">สรุปยอดผ้ารายวัน</div>
+                        <div class="pdf-title">สรุปยอดผ้ารายวัน (แบ่งย่อยตามวันที่)</div>
                     </div>
                     <div class="pdf-meta">
-                        <div>ประจำวันที่: <b>${escapeHtml(dateTitle)}</b></div>
+                        <div>ช่วงวันที่: <b>${escapeHtml(dateTitle)}</b></div>
                         <div>ออกรายงานเมื่อ: ${nowText} | ผู้จัดทำ: ${userName}</div>
                     </div>
                 </div>
                 <div style="display:flex; gap:10px; margin-bottom:14px;">${summaryCards}</div>
-                ${sectionBlocks.join('')}
+                ${dailyHtmlBlocks || '<div style="text-align:center; padding:24px; color:#64748b; border:1px dashed #cbd5e1; border-radius:8px;">ไม่พบข้อมูลในช่วงวันที่ที่เลือก</div>'}
                 <div class="pdf-footer">
                     <div>เอกสารสรุปยอดผ้ารายวันจากระบบ Laundry Report</div>
                     <div>วันที่พิมพ์: ${nowText}</div>
@@ -968,18 +1063,32 @@
         document.getElementById('confirm-ok-btn').addEventListener('click', () => { const cb = confirmCallback; confirmCallback = null; closeModal('confirm-modal'); if (cb) cb(); });
 
         function toggleMobileNav() {
-            document.getElementById('nav-menu').classList.toggle('hidden');
-            document.getElementById('sidebar-footer').classList.toggle('hidden');
+            const sidebar = document.getElementById('app-sidebar');
+            const backdrop = document.getElementById('mobile-nav-backdrop');
+            if (!sidebar || !backdrop) return;
+            const isClosed = sidebar.classList.contains('-translate-x-full');
+            if (isClosed) {
+                sidebar.classList.remove('-translate-x-full');
+                backdrop.classList.remove('hidden');
+            } else {
+                sidebar.classList.add('-translate-x-full');
+                backdrop.classList.add('hidden');
+            }
+        }
+        function closeMobileNav() {
+            const sidebar = document.getElementById('app-sidebar');
+            const backdrop = document.getElementById('mobile-nav-backdrop');
+            if (sidebar) sidebar.classList.add('-translate-x-full');
+            if (backdrop) backdrop.classList.add('hidden');
         }
         function setView(view) {
             activeView = view;
             document.querySelectorAll('.nav-btn').forEach(b => {
                 const on = b.dataset.nav === view;
-                b.className = `nav-btn w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-sm font-medium ${on ? 'bg-brand-50 text-brand-700 font-semibold' : 'text-slate-600 hover:bg-slate-50'}`;
+                b.className = `nav-btn w-full flex items-center justify-start text-left gap-2.5 px-3.5 py-2.5 rounded-xl text-sm font-medium ${on ? 'bg-brand-50 text-brand-700 font-semibold' : 'text-slate-600 hover:bg-slate-50'}`;
             });
             if (window.innerWidth < 1024) {
-                document.getElementById('nav-menu').classList.add('hidden');
-                document.getElementById('sidebar-footer').classList.add('hidden');
+                closeMobileNav();
             }
             renderView();
         }
@@ -1086,7 +1195,10 @@
             currentUser = user;
             document.getElementById('auth-screen').classList.add('hidden');
             document.getElementById('app-shell').classList.remove('hidden');
-            document.getElementById('role-badge').textContent = (user.role || 'user').toUpperCase();
+            const roleText = (user.role || 'user').toUpperCase();
+            document.getElementById('role-badge').textContent = roleText;
+            const mobileRoleBadge = document.getElementById('mobile-role-badge');
+            if (mobileRoleBadge) mobileRoleBadge.textContent = roleText;
             document.getElementById('user-name-display').textContent = user.name || user.loginId || '-';
             document.getElementById('user-dept-display').textContent = user.dept || '-';
             setView('dashboard');
@@ -1560,6 +1672,29 @@
                 state.items = state.items.filter(x => x.id !== id);
                 saveState(); renderView(); showToast('ลบสินค้าแล้ว');
             });
+        }
+        function moveInventoryItem(id, direction) {
+            if (!requireAdminAction('เฉพาะแอดมินเท่านั้นที่จัดเรียงลำดับสินค้าได้')) return;
+            const visibleIds = state.items
+                .filter(it => {
+                    const cat = it.category === 'น้ำยาซัก' ? 'น้ำยาซัก' : 'ของใช้';
+                    if (inventoryCategoryFilter !== 'ALL' && cat !== inventoryCategoryFilter) return false;
+                    if (inventorySearch && !String(it.name || '').toLowerCase().includes(inventorySearch.toLowerCase())) return false;
+                    return true;
+                })
+                .map(it => it.id);
+            const curVisibleIdx = visibleIds.indexOf(id);
+            const targetVisibleIdx = curVisibleIdx + direction;
+            if (curVisibleIdx === -1 || targetVisibleIdx < 0 || targetVisibleIdx >= visibleIds.length) return;
+            const targetId = visibleIds[targetVisibleIdx];
+            const fromIdx = state.items.findIndex(x => x.id === id);
+            const toIdx = state.items.findIndex(x => x.id === targetId);
+            if (fromIdx === -1 || toIdx === -1) return;
+            const temp = state.items[fromIdx];
+            state.items[fromIdx] = state.items[toIdx];
+            state.items[toIdx] = temp;
+            saveState();
+            renderView();
         }
 
         function openTxModal() {
@@ -2255,9 +2390,7 @@
                                         <th class="p-2.5 text-right">ขั้นต่ำ</th>
                                         ${isAdmin ? '<th class="p-2.5 text-right">จัดการ</th>' : ''}
                                     </tr>
-                                </thead>
-                                <tbody class="divide-y divide-slate-100">
-                                    ${items.length ? items.map(it => {
+                                    ${items.length ? items.map((it, idx) => {
                                         const isLow = Number(it.quantity || 0) <= Number(it.minQty || 0);
                                         const cat = it.category === 'น้ำยาซัก' ? 'น้ำยาซัก' : 'ของใช้';
                                         return `<tr>
@@ -2265,7 +2398,9 @@
                                             <td class="p-2.5"><span class="px-2 py-0.5 rounded-md text-xs font-semibold ${cat === 'น้ำยาซัก' ? 'bg-cyan-50 text-cyan-700' : 'bg-slate-100 text-slate-700'}">${escapeHtml(cat)}</span></td>
                                             <td class="p-2.5 text-right font-bold ${isLow ? 'text-rose-600' : 'text-emerald-700'}">${Number(it.quantity || 0)} ${escapeHtml(it.unit || 'ชิ้น')}</td>
                                             <td class="p-2.5 text-right text-slate-500">${Number(it.minQty || 0)}</td>
-                                            ${isAdmin ? `<td class="p-2.5 text-right space-x-1">
+                                            ${isAdmin ? `<td class="p-2.5 text-right whitespace-nowrap space-x-1">
+                                                <button type="button" onclick="moveInventoryItem('${it.id}', -1)" ${idx === 0 ? 'disabled' : ''} class="px-2 py-1 text-xs bg-white border border-slate-200 rounded-lg hover:bg-slate-100 disabled:opacity-40" title="เลื่อนขึ้น">↑</button>
+                                                <button type="button" onclick="moveInventoryItem('${it.id}', 1)" ${idx === items.length - 1 ? 'disabled' : ''} class="px-2 py-1 text-xs bg-white border border-slate-200 rounded-lg hover:bg-slate-100 disabled:opacity-40" title="เลื่อนลง">↓</button>
                                                 <button type="button" onclick="openInventoryModal('${it.id}')" class="px-2 py-1 text-xs bg-slate-100 rounded-lg">แก้</button>
                                                 <button type="button" onclick="deleteInventoryItem('${it.id}')" class="px-2 py-1 text-xs bg-rose-50 text-rose-600 rounded-lg">ลบ</button>
                                             </td>` : ''}
