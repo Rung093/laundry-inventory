@@ -962,6 +962,15 @@
             setPdfRangeCurrentMonth();
             openModal('pdf-export-modal');
         }
+        function setPdfRangeCurrentMonth() {
+            const now = new Date();
+            const firstDay = new Date(now.getFullYear(), now.getMonth(), 1);
+            const lastDay = new Date(now.getFullYear(), now.getMonth() + 1, 0);
+            const startEl = document.getElementById('pdf-export-start-date');
+            const endEl = document.getElementById('pdf-export-end-date');
+            if (startEl) startEl.value = getLocalDateStr(firstDay);
+            if (endEl) endEl.value = getLocalDateStr(lastDay);
+        }
         document.getElementById('pdf-export-form').addEventListener('submit', (e) => {
             e.preventDefault();
             const startDate = document.getElementById('pdf-export-start-date').value || getTodayStr();
@@ -1090,7 +1099,7 @@
                                         ? sorted.map(([name, qty]) => `<span style="display:inline-block; margin-right:10px; margin-bottom:2px;">• ${escapeHtml(name)}: <b>${qty}</b></span>`).join('')
                                         : '<span style="color:#94a3b8;">ไม่มีรายการ</span>'}
                                 </td>
-                                <td style="text-align:right; font-weight:700; width:18%;">${deptSum} ชิ้น</td>
+                                <td style="text-align:right; font-weight:700; width:18%;">${deptSum} ผืน</td>
                             </tr>
                         `;
                     }).join('');
@@ -1101,7 +1110,7 @@
                                 <thead><tr><th>แผนก</th><th>รายละเอียดรายการผ้า</th><th style="text-align:right;">ยอดรวม</th></tr></thead>
                                 <tbody>
                                     ${laundryDeptSections}
-                                    <tr><td colspan="2" style="text-align:right; font-weight:700; background:#eff6ff;">รวมผ้าส่งวันนี้</td><td style="text-align:right; font-weight:700; background:#eff6ff; color:#1d4ed8;">${laundryTotal} ชิ้น</td></tr>
+                                    <tr><td colspan="2" style="text-align:right; font-weight:700; background:#eff6ff;">รวมผ้าส่งวันนี้</td><td style="text-align:right; font-weight:700; background:#eff6ff; color:#1d4ed8;">${laundryTotal} ผืน</td></tr>
                                 </tbody>
                             </table>
                         </div>
@@ -1189,7 +1198,7 @@
             }).filter(Boolean).join('');
 
             const summaryCards = [
-                opts.laundry ? `<div style="flex:1; border:1px solid #cbd5e1; border-radius:8px; padding:8px 12px; background:#eff6ff;"><div style="font-size:11px; color:#475569;">รวมผ้าส่งทั้งหมด</div><div style="font-size:16px; font-weight:700; color:#1d4ed8;">${grandLaundryTotal} ชิ้น</div></div>` : '',
+                opts.laundry ? `<div style="flex:1; border:1px solid #cbd5e1; border-radius:8px; padding:8px 12px; background:#eff6ff;"><div style="font-size:11px; color:#475569;">รวมผ้าส่งทั้งหมด</div><div style="font-size:16px; font-weight:700; color:#1d4ed8;">${grandLaundryTotal} ผืน</div></div>` : '',
                 opts.uniform ? `<div style="flex:1; border:1px solid #cbd5e1; border-radius:8px; padding:8px 12px; background:#f8fafc;"><div style="font-size:11px; color:#475569;">รวมยูนิฟอร์มทั้งหมด</div><div style="font-size:16px; font-weight:700; color:#0f172a;">${grandUniformTotal} ชุด</div></div>` : '',
                 opts.hod ? `<div style="flex:1; border:1px solid #cbd5e1; border-radius:8px; padding:8px 12px; background:#ecfdf5;"><div style="font-size:11px; color:#475569;">รวมยูนิฟอร์ม HOD ทั้งหมด</div><div style="font-size:16px; font-weight:700; color:#047857;">${grandHodTotal} ชุด</div></div>` : '',
                 opts.wash ? `<div style="flex:1; border:1px solid #cbd5e1; border-radius:8px; padding:8px 12px; background:#ecfeff;"><div style="font-size:11px; color:#475569;">รวมรอบซักผ้าทั้งหมด</div><div style="font-size:16px; font-weight:700; color:#0e7490;">${grandWashRounds} รอบ</div></div>` : ''
@@ -1237,6 +1246,7 @@
             el.classList.remove('hidden'); el.classList.add('flex');
             el.style.opacity = '0';
             el.style.transition = 'opacity 0.2s cubic-bezier(0.16, 1, 0.3, 1)';
+            document.body.classList.add('overflow-hidden');
             requestAnimationFrame(() => { el.style.opacity = '1'; });
             lucide.createIcons();
         }
@@ -1248,6 +1258,11 @@
             setTimeout(() => {
                 el.classList.add('hidden'); el.classList.remove('flex');
                 el.style.opacity = '';
+                const sidebar = document.getElementById('app-sidebar');
+                const sidebarOpen = sidebar && !sidebar.classList.contains('-translate-x-full') && window.innerWidth < 1024;
+                if (!isAnyModalOpen() && !sidebarOpen) {
+                    document.body.classList.remove('overflow-hidden');
+                }
                 if (pendingRemoteRender && currentUser) { pendingRemoteRender = false; renderView(); }
             }, 160);
         }
@@ -1268,6 +1283,7 @@
             if (isClosed) {
                 backdrop.classList.remove('hidden');
                 backdrop.style.opacity = '0';
+                document.body.classList.add('overflow-hidden');
                 requestAnimationFrame(() => {
                     backdrop.style.opacity = '1';
                     sidebar.classList.remove('-translate-x-full');
@@ -1280,6 +1296,9 @@
             const sidebar = document.getElementById('app-sidebar');
             const backdrop = document.getElementById('mobile-nav-backdrop');
             if (sidebar) sidebar.classList.add('-translate-x-full');
+            if (!isAnyModalOpen()) {
+                document.body.classList.remove('overflow-hidden');
+            }
             if (backdrop && !backdrop.classList.contains('hidden')) {
                 backdrop.style.opacity = '0';
                 setTimeout(() => { backdrop.classList.add('hidden'); }, 220);
@@ -2526,7 +2545,7 @@
             const sumAll = sorted.reduce((s, [, q]) => s + q, 0);
 
             document.getElementById('building-detail-title').textContent = `รายละเอียดผ้าแผนก ${dept}`;
-            document.getElementById('building-detail-subtitle').textContent = `${laundryDateFilter ? formatThaiDateShort(laundryDateFilter) : 'ทุกวัน'} · รวม ${sumAll} ชิ้น`;
+            document.getElementById('building-detail-subtitle').textContent = `${laundryDateFilter ? formatThaiDateShort(laundryDateFilter) : 'ทุกวัน'} · รวม ${sumAll} ผืน`;
             document.getElementById('building-detail-add-btn').onclick = () => {
                 closeModal('building-detail-modal');
                 openLaundryModal(null, dept, building === 'ALL' ? 'A' : building);
@@ -2545,7 +2564,7 @@
                     ${sorted.length ? sorted.map(([name, qty]) => `
                         <div class="flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-100">
                             <span class="text-sm font-medium text-slate-800">${escapeHtml(name)}</span>
-                            <span class="text-sm font-bold text-indigo-700">${qty} ชิ้น</span>
+                            <span class="text-sm font-bold text-indigo-700">${qty} ผืน</span>
                         </div>
                     `).join('') : '<div class="text-sm text-slate-400 text-center py-6">ยังไม่มีรายการผ้า</div>'}
                 </div>
@@ -2587,7 +2606,7 @@
                         <div class="bg-white rounded-2xl border border-slate-100 p-4 flex items-center justify-between gap-3 shadow-sm">
                             <div>
                                 <div class="text-xs font-bold text-slate-500">${d}</div>
-                                <div class="text-3xl font-bold text-slate-900 mt-0.5 leading-none">${q} <span class="text-xs font-medium text-slate-500">ชิ้น</span></div>
+                                <div class="text-3xl font-bold text-slate-900 mt-0.5 leading-none">${q} <span class="text-xs font-medium text-slate-500">ผืน</span></div>
                             </div>
                             <div class="flex flex-col gap-1.5 shrink-0">
                                 <button type="button" onclick="openDeptDetailModal('${d}', 'ALL')" class="px-3.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold text-center">รายละเอียด</button>
@@ -2615,7 +2634,7 @@
                             </select>
                         </div>
                         <div class="flex flex-wrap items-center justify-between gap-2">
-                            <div class="text-sm font-bold text-indigo-700">รวมในตาราง: ${totalQty} ชิ้น</div>
+                            <div class="text-sm font-bold text-indigo-700">รวมในตาราง: ${totalQty} ผืน</div>
                             ${isAdmin && selectedLaundryIds.size ? `<button type="button" onclick="deleteSelectedLaundry()" class="px-3 py-1.5 rounded-xl bg-rose-600 text-white text-xs font-semibold">ลบที่เลือก (${selectedLaundryIds.size})</button>` : ''}
                         </div>
 
@@ -2685,7 +2704,7 @@
 
                 const todayCyclesCount = (state.washCycles || []).filter(w => w.date === today).length;
                 const navShortcuts = [
-                    { view: 'laundry', label: 'นับส่งผ้ารายวัน', count: `${todayLaundry} ชิ้น`, icon: 'shirt' },
+                    { view: 'laundry', label: 'นับส่งผ้ารายวัน', count: `${todayLaundry} ผืน`, icon: 'shirt' },
                     { view: 'wash_cycles', label: 'รอบซักผ้า', count: `${todayCyclesCount} รอบ`, icon: 'loader' },
                     { view: 'uniform', label: 'ลงยูนิฟอร์ม', count: `${todayUniform} ชุด`, icon: 'badge-check' },
                     { view: 'uniform_hod', label: 'ยูนิฟอร์มHOD', count: `${todayHod} ชุด`, icon: 'award' },
@@ -2697,12 +2716,12 @@
                     const q = todayLaundryRows.filter(l => (l.dept || 'HK') === d).reduce((s, l) => s + Number(l.quantity || 0), 0);
                     return `<button type="button" onclick="openDeptDetailModal('${d}')" class="text-left p-3.5 rounded-xl border border-slate-100 bg-slate-50/70 hover:bg-indigo-50/60 hover:border-indigo-200 transition">
                         <div class="text-xs font-bold text-slate-500">${d}</div>
-                        <div class="text-xl font-bold text-slate-900 mt-0.5">${q} <span class="text-xs font-normal text-slate-500">ชิ้น</span></div>
+                        <div class="text-xl font-bold text-slate-900 mt-0.5">${q} <span class="text-xs font-normal text-slate-500">ผืน</span></div>
                     </button>`;
                 }).join('');
 
                 const recentActivity = [
-                    ...todayLaundryRows.map(l => ({ date: l.date, time: l.time || '', tag: `ส่งผ้า ${l.dept}`, title: `${l.itemName} (${l.quantity} ชิ้น)`, by: l.userName || '-' })),
+                    ...todayLaundryRows.map(l => ({ date: l.date, time: l.time || '', tag: `ส่งผ้า ${l.dept}`, title: `${l.itemName} (${l.quantity} ผืน)`, by: l.userName || '-' })),
                     ...state.transactions.slice(0, 5).map(t => ({ date: t.date, time: t.time || '', tag: t.type === 'IN' ? 'รับเข้า' : 'เบิกออก', title: `${t.itemName} (${t.quantity} ${t.unit || 'ชิ้น'})`, by: t.userName || '-' }))
                 ].slice(0, 6);
 
@@ -2710,7 +2729,7 @@
                     <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
                         <div onclick="setView('laundry')" class="card-lift cursor-pointer bg-white rounded-2xl border border-slate-100 hover:border-indigo-200 p-4 transition">
                             <div class="text-xs text-slate-500">ส่งผ้าวันนี้</div>
-                            <div class="text-2xl font-bold text-indigo-700 mt-1">${todayLaundry} ชิ้น</div>
+                            <div class="text-2xl font-bold text-indigo-700 mt-1">${todayLaundry} ผืน</div>
                         </div>
                         <div onclick="setView('inventory')" class="card-lift cursor-pointer bg-white rounded-2xl border border-slate-100 hover:border-rose-200 p-4 transition">
                             <div class="text-xs text-slate-500">สินค้าใกล้หมด</div>
