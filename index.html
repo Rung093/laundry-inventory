@@ -307,7 +307,10 @@
                 <div class="grid grid-cols-2 gap-3">
                     <div>
                         <label class="block text-xs font-semibold text-slate-700 mb-1">หมวดหมู่</label>
-                        <input type="text" id="inventory-category" value="ผ้า/ของใช้" class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm">
+                        <select id="inventory-category" class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm bg-white">
+                            <option value="ของใช้">ของใช้</option>
+                            <option value="น้ำยาซัก">น้ำยาซัก</option>
+                        </select>
                     </div>
                     <div>
                         <label class="block text-xs font-semibold text-slate-700 mb-1">หน่วย</label>
@@ -598,7 +601,7 @@
         })();
         let currentUser = null;
         let pendingForcePasswordUser = null;
-        let activeView = 'laundry';
+        let activeView = 'dashboard';
         let laundryDateFilter = getTodayStr();
         let laundryDeptFilter = 'ALL';
         let laundryHkBuildingFilter = 'ALL';
@@ -615,7 +618,9 @@
         let washCycleKgFilter = 'ALL';
         let washCycleCategoryFilter = 'ALL';
         let txTypeFilter = 'ALL';
+        let txCategoryFilter = 'ALL';
         let inventorySearch = '';
+        let inventoryCategoryFilter = 'ALL';
         let lastRemoteUpdatedAt = '';
         let pollingTimer = null;
         let pendingRemoteRender = false;
@@ -793,7 +798,7 @@
             document.getElementById('role-badge').textContent = (user.role || 'user').toUpperCase();
             document.getElementById('user-name-display').textContent = user.name || user.loginId || '-';
             document.getElementById('user-dept-display').textContent = user.dept || '-';
-            setView(activeView || 'laundry');
+            setView('dashboard');
         }
         function tryAutoLoginFromRemembered() {
             try {
@@ -1207,11 +1212,12 @@
             form.reset();
             document.getElementById('inventory-id').value = id || '';
             document.getElementById('inventory-modal-title').textContent = id ? 'แก้ไขสินค้า' : 'เพิ่มสินค้าใหม่';
+            document.getElementById('inventory-category').value = inventoryCategoryFilter === 'น้ำยาซัก' ? 'น้ำยาซัก' : 'ของใช้';
             if (id) {
                 const it = state.items.find(x => x.id === id);
                 if (!it) return;
                 document.getElementById('inventory-name').value = it.name || '';
-                document.getElementById('inventory-category').value = it.category || 'ผ้า/ของใช้';
+                document.getElementById('inventory-category').value = it.category === 'น้ำยาซัก' ? 'น้ำยาซัก' : 'ของใช้';
                 document.getElementById('inventory-unit').value = it.unit || 'ชิ้น';
                 document.getElementById('inventory-qty').value = Number(it.quantity || 0);
                 document.getElementById('inventory-min').value = Number(it.minQty || 10);
@@ -1223,7 +1229,7 @@
             const id = document.getElementById('inventory-id').value;
             const payload = {
                 name: document.getElementById('inventory-name').value.trim(),
-                category: document.getElementById('inventory-category').value.trim() || 'ผ้า/ของใช้',
+                category: document.getElementById('inventory-category').value || 'ของใช้',
                 unit: document.getElementById('inventory-unit').value.trim() || 'ชิ้น',
                 quantity: Math.max(0, Number(document.getElementById('inventory-qty').value || 0)),
                 minQty: Math.max(0, Number(document.getElementById('inventory-min').value || 0))
@@ -1265,17 +1271,61 @@
             const idx = state.items.findIndex(x => x.id === itemId);
             if (idx === -1) return;
             const currentQty = Number(state.items[idx].quantity || 0);
-            if (type === 'OUT' && currentQty < qty) { showToast('จำนวนในสต็อกไม่เพียงพอ', 'error'); return; }
-            state.items[idx].quantity = type === 'IN' ? currentQty + qty : currentQty - qty;
+            const isAdmin = currentUser?.role === 'admin';
+            if (isAdmin && type === 'OUT' && currentQty < qty) { showToast('จำนวนในสต็อกไม่เพียงพอ', 'error'); return; }
+            if (isAdmin) {
+                state.items[idx].quantity = type === 'IN' ? currentQty + qty : currentQty - qty;
+            }
             state.transactions.unshift({
-                id: `tx-${Date.now()}`, type, itemId, itemName: state.items[idx].name, unit: state.items[idx].unit || 'ชิ้น',
-                quantity: qty, date, time: getNowTimeStr(), dept, note, userName: currentUser?.name || currentUser?.loginId || '-'
+                id: `tx-${Date.now()}`, type, itemId, itemName: state.items[idx].name,
+                category: state.items[idx].category || 'ของใช้',
+                unit: state.items[idx].unit || 'ชิ้น',
+                quantity: qty, date, time: getNowTimeStr(), dept, note,
+                userName: currentUser?.name || currentUser?.loginId || '-',
+                status: isAdmin ? 'approved' : 'pending',
+                approvedBy: isAdmin ? (currentUser?.name || currentUser?.loginId || '-') : ''
             });
             saveState();
             closeModal('tx-modal');
             renderView();
-            showToast('บันทึกรับ-เบิกสินค้าแล้ว');
+            showToast(isAdmin ? 'บันทึกรับ-เบิกสินค้าและอัปเดตสต็อกแล้ว' : 'ส่งคำขอรับ-เบิกแล้ว (รอแอดมินอนุมัติ)');
         });
+
+        function approveTransaction(id) {
+            if (!requireAdminAction('เฉพาะแอดมินเท่านั้นที่อนุมัติรายการได้')) return;
+            const tx = (state.transactions || []).find(t => t.id === id);
+            if (!tx || tx.status === 'approved') return;
+            const itemIdx = state.items.findIndex(x => x.id === tx.itemId);
+            if (itemIdx !== -1) {
+                const curQty = Number(state.items[itemIdx].quantity || 0);
+                const txQty = Number(tx.quantity || 0);
+                if (tx.type === 'OUT' && curQty < txQty) {
+                    showToast('จำนวนในสต็อกไม่เพียงพอสำหรับอนุมัติ', 'error');
+                    return;
+                }
+                state.items[itemIdx].quantity = tx.type === 'IN' ? curQty + txQty : curQty - txQty;
+            }
+            tx.status = 'approved';
+            tx.approvedBy = currentUser?.name || currentUser?.loginId || '-';
+            tx.approvedAt = new Date().toISOString();
+            saveState();
+            renderView();
+            showToast('อนุมัติรายการและอัปเดตสต็อกแล้ว');
+        }
+
+        function rejectTransaction(id) {
+            if (!requireAdminAction('เฉพาะแอดมินเท่านั้นที่ปฏิเสธรายการได้')) return;
+            showConfirm('ยืนยันไม่อนุมัติ', 'ต้องการปฏิเสธคำขอรับ-เบิกนี้ใช่หรือไม่?', () => {
+                const tx = (state.transactions || []).find(t => t.id === id);
+                if (!tx) return;
+                tx.status = 'rejected';
+                tx.approvedBy = currentUser?.name || currentUser?.loginId || '-';
+                tx.approvedAt = new Date().toISOString();
+                saveState();
+                renderView();
+                showToast('ปฏิเสธคำขอแล้ว', 'warning');
+            });
+        }
 
         function deleteTransaction(id) {
             showConfirm('ยืนยันการลบ', 'ต้องการลบประวัติรับ-เบิกนี้ใช่หรือไม่?', () => {
@@ -1846,10 +1896,22 @@
                 document.getElementById('page-title').textContent = 'สต็อกสินค้า';
                 document.getElementById('page-subtitle').textContent = '';
                 actions.innerHTML = isAdmin ? `<button type="button" onclick="openInventoryModal()" class="px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold rounded-xl">+ เพิ่มสินค้า</button>` : '';
-                const items = state.items.filter(it => !inventorySearch || String(it.name || '').toLowerCase().includes(inventorySearch.toLowerCase()));
+                const items = state.items.filter(it => {
+                    const cat = it.category === 'น้ำยาซัก' ? 'น้ำยาซัก' : 'ของใช้';
+                    if (inventoryCategoryFilter !== 'ALL' && cat !== inventoryCategoryFilter) return false;
+                    if (inventorySearch && !String(it.name || '').toLowerCase().includes(inventorySearch.toLowerCase())) return false;
+                    return true;
+                });
                 content.innerHTML = `
                     <div class="bg-white rounded-2xl border border-slate-100 p-4 space-y-3">
-                        <input type="text" value="${escapeHtml(inventorySearch)}" oninput="inventorySearch=this.value;renderView();" placeholder="ค้นหาชื่อสินค้า..." class="w-full sm:w-72 px-3.5 py-2 rounded-xl border border-slate-200 text-sm">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <input type="text" value="${escapeHtml(inventorySearch)}" oninput="inventorySearch=this.value;renderView();" placeholder="ค้นหาชื่อสินค้า..." class="w-full sm:w-64 px-3.5 py-2 rounded-xl border border-slate-200 text-sm">
+                            <div class="flex gap-1.5">
+                                <button type="button" onclick="inventoryCategoryFilter='ALL';renderView();" class="px-3 py-2 rounded-xl text-xs font-semibold ${inventoryCategoryFilter === 'ALL' ? 'bg-brand-600 text-white' : 'bg-slate-100 text-slate-700'}">ทั้งหมด</button>
+                                <button type="button" onclick="inventoryCategoryFilter='ของใช้';renderView();" class="px-3 py-2 rounded-xl text-xs font-semibold ${inventoryCategoryFilter === 'ของใช้' ? 'bg-brand-600 text-white' : 'bg-slate-100 text-slate-700'}">ของใช้</button>
+                                <button type="button" onclick="inventoryCategoryFilter='น้ำยาซัก';renderView();" class="px-3 py-2 rounded-xl text-xs font-semibold ${inventoryCategoryFilter === 'น้ำยาซัก' ? 'bg-cyan-600 text-white' : 'bg-slate-100 text-slate-700'}">น้ำยาซัก</button>
+                            </div>
+                        </div>
                         <div class="overflow-x-auto">
                             <table class="w-full text-sm text-left">
                                 <thead class="bg-slate-50 text-slate-600 text-xs">
@@ -1864,9 +1926,10 @@
                                 <tbody class="divide-y divide-slate-100">
                                     ${items.length ? items.map(it => {
                                         const isLow = Number(it.quantity || 0) <= Number(it.minQty || 0);
+                                        const cat = it.category === 'น้ำยาซัก' ? 'น้ำยาซัก' : 'ของใช้';
                                         return `<tr>
                                             <td class="p-2.5 font-medium">${escapeHtml(it.name)}</td>
-                                            <td class="p-2.5 text-slate-500">${escapeHtml(it.category || '-')}</td>
+                                            <td class="p-2.5"><span class="px-2 py-0.5 rounded-md text-xs font-semibold ${cat === 'น้ำยาซัก' ? 'bg-cyan-50 text-cyan-700' : 'bg-slate-100 text-slate-700'}">${escapeHtml(cat)}</span></td>
                                             <td class="p-2.5 text-right font-bold ${isLow ? 'text-rose-600' : 'text-emerald-700'}">${Number(it.quantity || 0)} ${escapeHtml(it.unit || 'ชิ้น')}</td>
                                             <td class="p-2.5 text-right text-slate-500">${Number(it.minQty || 0)}</td>
                                             ${isAdmin ? `<td class="p-2.5 text-right space-x-1">
@@ -1874,7 +1937,7 @@
                                                 <button type="button" onclick="deleteInventoryItem('${it.id}')" class="px-2 py-1 text-xs bg-rose-50 text-rose-600 rounded-lg">ลบ</button>
                                             </td>` : ''}
                                         </tr>`;
-                                    }).join('') : `<tr><td colspan="5" class="p-6 text-center text-slate-400">ยังไม่มีสินค้าในสต็อก</td></tr>`}
+                                    }).join('') : `<tr><td colspan="${isAdmin ? 5 : 4}" class="p-6 text-center text-slate-400">ยังไม่มีสินค้าในสต็อก</td></tr>`}
                                 </tbody>
                             </table>
                         </div>
@@ -1884,15 +1947,26 @@
                 document.getElementById('page-title').textContent = 'ประวัติรับ-เบิก';
                 document.getElementById('page-subtitle').textContent = '';
                 actions.innerHTML = `<button type="button" onclick="openTxModal()" class="px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold rounded-xl">+ รับ-เบิก</button>`;
-                const txs = state.transactions.filter(t => txTypeFilter === 'ALL' || t.type === txTypeFilter);
+                const txs = state.transactions.filter(t => {
+                    if (txTypeFilter !== 'ALL' && t.type !== txTypeFilter) return false;
+                    const itemObj = state.items.find(x => x.id === t.itemId);
+                    const cat = (t.category || itemObj?.category) === 'น้ำยาซัก' ? 'น้ำยาซัก' : 'ของใช้';
+                    if (txCategoryFilter !== 'ALL' && cat !== txCategoryFilter) return false;
+                    return true;
+                });
                 content.innerHTML = `
                     <div class="bg-white rounded-2xl border border-slate-100 p-4 space-y-3">
-                        <div class="flex gap-2">
+                        <div class="flex flex-wrap items-center gap-2">
                             <select onchange="txTypeFilter=this.value;renderView();" class="px-3 py-2 rounded-xl border border-slate-200 text-sm bg-white">
                                 <option value="ALL" ${txTypeFilter === 'ALL' ? 'selected' : ''}>ทั้งหมด</option>
                                 <option value="IN" ${txTypeFilter === 'IN' ? 'selected' : ''}>รับเข้า</option>
                                 <option value="OUT" ${txTypeFilter === 'OUT' ? 'selected' : ''}>เบิกออก</option>
                             </select>
+                            <div class="flex gap-1.5">
+                                <button type="button" onclick="txCategoryFilter='ALL';renderView();" class="px-3 py-2 rounded-xl text-xs font-semibold ${txCategoryFilter === 'ALL' ? 'bg-brand-600 text-white' : 'bg-slate-100 text-slate-700'}">ทุกหมวด</button>
+                                <button type="button" onclick="txCategoryFilter='ของใช้';renderView();" class="px-3 py-2 rounded-xl text-xs font-semibold ${txCategoryFilter === 'ของใช้' ? 'bg-brand-600 text-white' : 'bg-slate-100 text-slate-700'}">ของใช้</button>
+                                <button type="button" onclick="txCategoryFilter='น้ำยาซัก';renderView();" class="px-3 py-2 rounded-xl text-xs font-semibold ${txCategoryFilter === 'น้ำยาซัก' ? 'bg-cyan-600 text-white' : 'bg-slate-100 text-slate-700'}">น้ำยาซัก</button>
+                            </div>
                         </div>
                         <div class="overflow-x-auto">
                             <table class="w-full text-sm text-left">
@@ -1900,25 +1974,42 @@
                                     <tr>
                                         <th class="p-2.5">วันที่</th>
                                         <th class="p-2.5">ประเภท</th>
+                                        <th class="p-2.5">หมวดหมู่</th>
                                         <th class="p-2.5">สินค้า</th>
                                         <th class="p-2.5 text-right">จำนวน</th>
                                         <th class="p-2.5">แผนก</th>
+                                        <th class="p-2.5">สถานะ</th>
                                         <th class="p-2.5">ผู้บันทึก</th>
                                         ${isAdmin ? '<th class="p-2.5 text-right">จัดการ</th>' : ''}
                                     </tr>
                                 </thead>
                                 <tbody class="divide-y divide-slate-100">
-                                    ${txs.length ? txs.map(t => `
+                                    ${txs.length ? txs.map(t => {
+                                        const itemObj = state.items.find(x => x.id === t.itemId);
+                                        const cat = (t.category || itemObj?.category) === 'น้ำยาซัก' ? 'น้ำยาซัก' : 'ของใช้';
+                                        const st = t.status || 'approved';
+                                        const statusBadge = st === 'pending'
+                                            ? '<span class="px-2 py-0.5 rounded-md text-xs font-semibold bg-amber-50 text-amber-700">รออนุมัติ</span>'
+                                            : (st === 'rejected'
+                                                ? '<span class="px-2 py-0.5 rounded-md text-xs font-semibold bg-rose-50 text-rose-700">ไม่อนุมัติ</span>'
+                                                : '<span class="px-2 py-0.5 rounded-md text-xs font-semibold bg-emerald-50 text-emerald-700">อนุมัติแล้ว</span>');
+                                        return `
                                         <tr>
                                             <td class="p-2.5 whitespace-nowrap">${escapeHtml(t.date)}</td>
                                             <td class="p-2.5 font-semibold ${t.type === 'IN' ? 'text-emerald-700' : 'text-amber-700'}">${t.type === 'IN' ? 'รับเข้า' : 'เบิกออก'}</td>
+                                            <td class="p-2.5"><span class="px-2 py-0.5 rounded-md text-xs font-semibold ${cat === 'น้ำยาซัก' ? 'bg-cyan-50 text-cyan-700' : 'bg-slate-100 text-slate-700'}">${escapeHtml(cat)}</span></td>
                                             <td class="p-2.5">${escapeHtml(t.itemName)}</td>
                                             <td class="p-2.5 text-right font-bold">${Number(t.quantity || 0)}</td>
                                             <td class="p-2.5">${escapeHtml(t.dept || '-')}</td>
+                                            <td class="p-2.5 whitespace-nowrap">${statusBadge}</td>
                                             <td class="p-2.5 whitespace-nowrap">${escapeHtml(t.userName || '-')}</td>
-                                            ${isAdmin ? `<td class="p-2.5 text-right"><button type="button" onclick="deleteTransaction('${t.id}')" class="px-2 py-1 text-xs bg-rose-50 text-rose-600 rounded-lg">ลบ</button></td>` : ''}
-                                        </tr>
-                                    `).join('') : `<tr><td colspan="7" class="p-6 text-center text-slate-400">ยังไม่มีประวัติรับ-เบิก</td></tr>`}
+                                            ${isAdmin ? `<td class="p-2.5 text-right whitespace-nowrap space-x-1">
+                                                ${st === 'pending' ? `<button type="button" onclick="approveTransaction('${t.id}')" class="px-2 py-1 text-xs bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg font-semibold">อนุมัติ</button>
+                                                <button type="button" onclick="rejectTransaction('${t.id}')" class="px-2 py-1 text-xs bg-amber-50 hover:bg-amber-100 text-amber-700 rounded-lg font-semibold">ไม่อนุมัติ</button>` : ''}
+                                                <button type="button" onclick="deleteTransaction('${t.id}')" class="px-2 py-1 text-xs bg-rose-50 text-rose-600 rounded-lg">ลบ</button>
+                                            </td>` : ''}
+                                        </tr>`;
+                                    }).join('') : `<tr><td colspan="${isAdmin ? 9 : 8}" class="p-6 text-center text-slate-400">ยังไม่มีประวัติรับ-เบิก</td></tr>`}
                                 </tbody>
                             </table>
                         </div>
