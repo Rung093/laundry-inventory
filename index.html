@@ -27,6 +27,16 @@
         @media (max-width: 1023px) { input, select, textarea { font-size: 16px !important; } }
         .fade-in { animation: fadeIn 0.2s ease-out; }
         @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+        @media print {
+            @page { size: A4 landscape; margin: 12mm; }
+            body { background: #ffffff !important; color: #0f172a !important; }
+            aside, #auth-screen, #loading-screen, #toast, #page-actions, .no-print { display: none !important; }
+            #app-shell, main { display: block !important; width: 100% !important; max-width: 100% !important; padding: 0 !important; margin: 0 !important; }
+            .rounded-2xl, .rounded-xl { box-shadow: none !important; border-color: #cbd5e1 !important; }
+            table { width: 100% !important; border-collapse: collapse !important; font-size: 11px !important; }
+            th, td { border: 1px solid #cbd5e1 !important; padding: 6px 8px !important; }
+            button, input[type="checkbox"] { display: none !important; }
+        }
     </style>
 </head>
 <body class="bg-slate-50 text-slate-900 min-h-dvh overflow-x-hidden">
@@ -210,6 +220,10 @@
                         <i data-lucide="clock-3" class="w-3.5 h-3.5 text-brand-600"></i>
                         <span id="live-clock-text">--:--:--</span>
                     </div>
+                    <button type="button" onclick="exportCurrentViewToPdf()" class="no-print inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold shrink-0 shadow-sm">
+                        <i data-lucide="file-down" class="w-3.5 h-3.5"></i>
+                        <span>ดาวน์โหลด PDF</span>
+                    </button>
                     <div id="page-actions" class="flex flex-wrap items-center gap-2 w-full sm:w-auto"></div>
                 </div>
             </header>
@@ -657,6 +671,96 @@
             el.textContent = text;
             el.className = `text-[11px] font-semibold ${color}`;
         }
+        function exportCurrentViewToPdf() {
+            const titleEl = document.getElementById('page-title');
+            const viewTitle = (titleEl?.textContent || 'Laundry Report').trim();
+            const userName = escapeHtml(currentUser?.name || currentUser?.loginId || '-');
+            const nowText = `${formatThaiDateShort(getTodayStr())} เวลา ${getNowTimeStr()} น.`;
+
+            // ดึงตารางในหน้าปัจจุบันมาสร้างหน้า PDF แบบเรียงลำดับและจัดหน้าใหม่
+            const contentTable = document.querySelector('#view-content table');
+            let bodyHtml = '';
+
+            if (contentTable) {
+                const cloned = contentTable.cloneNode(true);
+                // ลบคอลัมน์จัดการ/ติ๊กเลือกออกก่อนพิมพ์
+                cloned.querySelectorAll('tr').forEach(tr => {
+                    const cells = Array.from(tr.children);
+                    if (cells.length) {
+                        const first = cells[0];
+                        if (first.querySelector('input[type="checkbox"]') || first.classList.contains('w-8')) first.remove();
+                    }
+                    const remaining = Array.from(tr.children);
+                    if (remaining.length) {
+                        const last = remaining[remaining.length - 1];
+                        if (last.textContent.trim() === 'จัดการ' || last.querySelector('button')) last.remove();
+                    }
+                });
+                // ลบคลาสที่ไม่จำเป็นเพื่อให้ตารางเต็มหน้ากระดาษสวยงาม
+                cloned.className = 'pdf-table';
+                bodyHtml = cloned.outerHTML;
+            } else {
+                const viewHtml = document.getElementById('view-content')?.innerHTML || '';
+                bodyHtml = `<div class="pdf-fallback">${viewHtml}</div>`;
+            }
+
+            const printWin = window.open('', '_blank', 'width=1100,height=750');
+            if (!printWin) {
+                showToast('กรุณาอนุญาตให้เบราว์เซอร์เปิดหน้าต่างป๊อปอัปเพื่อบันทึก PDF', 'warning');
+                return;
+            }
+
+            printWin.document.open();
+            printWin.document.write(`<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <title>LaundryReport_${escapeHtml(viewTitle)}_${getTodayStr()}</title>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        @page { size: A4 landscape; margin: 12mm; }
+        body { font-family: 'Noto Sans Thai', sans-serif; color: #0f172a; margin: 0; padding: 0; font-size: 12px; }
+        .pdf-header { display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 2px solid #2563eb; padding-bottom: 10px; margin-bottom: 14px; }
+        .pdf-brand { font-size: 18px; font-weight: 700; color: #1d4ed8; }
+        .pdf-title { font-size: 15px; font-weight: 700; margin-top: 2px; }
+        .pdf-meta { text-align: right; font-size: 11px; color: #475569; line-height: 1.5; }
+        .pdf-table { width: 100%; border-collapse: collapse; margin-top: 6px; font-size: 11.5px; }
+        .pdf-table th { background: #eff6ff; color: #1e3a8a; font-weight: 700; border: 1px solid #cbd5e1; padding: 7px 8px; text-align: left; }
+        .pdf-table td { border: 1px solid #cbd5e1; padding: 6px 8px; vertical-align: top; }
+        .pdf-table tr:nth-child(even) td { background: #f8fafc; }
+        .pdf-footer { margin-top: 16px; padding-top: 8px; border-top: 1px solid #e2e8f0; display: flex; justify-content: space-between; font-size: 11px; color: #64748b; }
+        .pdf-actions { margin-bottom: 12px; text-align: right; }
+        .pdf-btn { background: #2563eb; color: #fff; border: none; padding: 8px 16px; border-radius: 8px; font-weight: 600; cursor: pointer; font-family: inherit; }
+        @media print { .pdf-actions { display: none; } }
+    </style>
+</head>
+<body>
+    <div class="pdf-actions">
+        <button class="pdf-btn" onclick="window.print()">บันทึกเป็น PDF / พิมพ์</button>
+    </div>
+    <div class="pdf-header">
+        <div>
+            <div class="pdf-brand">Laundry Report</div>
+            <div class="pdf-title">รายงาน: ${escapeHtml(viewTitle)}</div>
+        </div>
+        <div class="pdf-meta">
+            <div>ออกรายงานเมื่อ: ${nowText}</div>
+            <div>ผู้จัดทำ: ${userName}</div>
+        </div>
+    </div>
+    ${bodyHtml}
+    <div class="pdf-footer">
+        <div>เอกสารสร้างจากระบบ Laundry Report</div>
+        <div>วันที่พิมพ์: ${nowText}</div>
+    </div>
+    <script>
+        window.onload = function() { setTimeout(function() { window.print(); }, 350); };
+    <\/script>
+</body>
+</html>`);
+            printWin.document.close();
+            showToast('สร้างรายงาน PDF เรียบร้อยแล้ว', 'success');
+        }
         function openModal(id) {
             const el = document.getElementById(id);
             el.classList.remove('hidden'); el.classList.add('flex');
@@ -967,11 +1071,23 @@
                 <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl border border-slate-100 bg-slate-50">
                     <span class="text-sm font-medium text-slate-800">${escapeHtml(item)}</span>
                     ${isAdmin ? `<div class="flex items-center gap-1">
+                        <button type="button" onclick="moveWashOption('${mode}', ${idx}, -1)" ${idx === 0 ? 'disabled' : ''} class="px-2 py-1 text-xs bg-white border border-slate-200 rounded-lg hover:bg-slate-100 disabled:opacity-40" title="เลื่อนขึ้น">↑</button>
+                        <button type="button" onclick="moveWashOption('${mode}', ${idx}, 1)" ${idx === list.length - 1 ? 'disabled' : ''} class="px-2 py-1 text-xs bg-white border border-slate-200 rounded-lg hover:bg-slate-100 disabled:opacity-40" title="เลื่อนลง">↓</button>
                         <button type="button" onclick="editWashOption('${mode}', ${idx})" class="px-2 py-1 text-xs bg-white border border-slate-200 rounded-lg hover:bg-slate-100">แก้</button>
                         <button type="button" onclick="deleteWashOption('${mode}', ${idx})" class="px-2 py-1 text-xs bg-rose-50 text-rose-600 rounded-lg hover:bg-rose-100">ลบ</button>
                     </div>` : ''}
                 </div>
             `).join('');
+        }
+        function moveWashOption(mode, idx, direction) {
+            if (!requireAdminAction('เฉพาะแอดมินเท่านั้นที่จัดเรียงลำดับได้')) return;
+            const list = mode === 'kg' ? [...getWashKgOptions()] : [...getWashCategories()];
+            const targetIdx = idx + direction;
+            if (targetIdx < 0 || targetIdx >= list.length) return;
+            const [item] = list.splice(idx, 1);
+            list.splice(targetIdx, 0, item);
+            if (mode === 'kg') state.washKgOptions = list; else state.washCategories = list;
+            saveState(); renderWashOptionsManager(); populateWashCycleSelects(); renderView();
         }
         function openWashOptionsModal(mode = 'kg') {
             if (!requireAdminAction('เฉพาะแอดมินเท่านั้นที่จัดการรายการได้')) return;
@@ -1081,8 +1197,10 @@
 
             document.getElementById('catalog-manager-list').innerHTML = list.length ? list.map((name, idx) => `
                 <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl border border-slate-100 bg-slate-50">
-                    <span class="text-sm font-medium text-slate-800">${escapeHtml(name)}</span>
-                    ${isAdmin ? `<div class="flex items-center gap-1">
+                    <span class="text-sm font-medium text-slate-800 truncate">${escapeHtml(name)}</span>
+                    ${isAdmin ? `<div class="flex items-center gap-1 shrink-0">
+                        <button type="button" onclick="moveCatalogEntry(${idx}, -1)" ${idx === 0 ? 'disabled' : ''} class="px-2 py-1 text-xs bg-white border border-slate-200 rounded-lg hover:bg-slate-100 disabled:opacity-40" title="เลื่อนขึ้น">↑</button>
+                        <button type="button" onclick="moveCatalogEntry(${idx}, 1)" ${idx === list.length - 1 ? 'disabled' : ''} class="px-2 py-1 text-xs bg-white border border-slate-200 rounded-lg hover:bg-slate-100 disabled:opacity-40" title="เลื่อนลง">↓</button>
                         <button type="button" onclick="editCatalogEntry(${idx})" class="px-2 py-1 text-xs bg-white border border-slate-200 rounded-lg hover:bg-slate-100">แก้</button>
                         <button type="button" onclick="deleteCatalogEntry(${idx})" class="px-2 py-1 text-xs bg-rose-50 text-rose-600 rounded-lg hover:bg-rose-100">ลบ</button>
                     </div>` : ''}
@@ -1184,10 +1302,15 @@
             showToast('ลบรายการแล้ว');
         }
 
-        function toggleSelectLaundry(id) {
-            if (!requireAdminAction('เฉพาะแอดมินเท่านั้นที่เลือกลบรายการได้')) return;
-            if (selectedLaundryIds.has(id)) selectedLaundryIds.delete(id); else selectedLaundryIds.add(id);
-            renderView();
+        function moveCatalogEntry(idx, direction) {
+            if (!requireAdminAction('เฉพาะแอดมินเท่านั้นที่จัดเรียงลำดับได้')) return;
+            const list = [...getCatalogEntries()];
+            const targetIdx = idx + direction;
+            if (targetIdx < 0 || targetIdx >= list.length) return;
+            const [item] = list.splice(idx, 1);
+            list.splice(targetIdx, 0, item);
+            setCatalogEntries(list);
+            syncCatalogUiAfterChange();
         }
         function deleteLaundry(id) {
             if (!requireAdminAction('เฉพาะแอดมินเท่านั้นที่ลบรายการส่งผ้าได้')) return;
@@ -1449,7 +1572,14 @@
 
             const deptCardsHtml = Array.from(deptMap.values()).map(entry => {
                 const selected = slice.deptFilter === entry.dept;
-                const itemLines = Array.from(entry.items.entries()).map(([name, qty]) => `
+                const sortedItemEntries = Array.from(entry.items.entries()).sort(([a], [b]) => {
+                    const idxA = slice.types.indexOf(a);
+                    const idxB = slice.types.indexOf(b);
+                    const rankA = idxA === -1 ? 9999 : idxA;
+                    const rankB = idxB === -1 ? 9999 : idxB;
+                    return (rankA - rankB) || String(a || '').localeCompare(String(b || ''), 'th');
+                });
+                const itemLines = sortedItemEntries.map(([name, qty]) => `
                     <div class="flex items-center justify-between text-xs text-slate-700">
                         <span class="truncate pr-2">${escapeHtml(name)}</span>
                         <span class="font-bold text-slate-900 whitespace-nowrap">${qty}</span>
@@ -1523,7 +1653,17 @@
             const list = (state.laundryTypesByDept && Array.isArray(state.laundryTypesByDept[key]) && state.laundryTypesByDept[key].length)
                 ? state.laundryTypesByDept[key]
                 : (state.laundryTypes || DEFAULT_LAUNDRY_PRESETS);
-            return [...list].sort(compareLinenName);
+            return [...list];
+        }
+        function compareLaundryByAdminOrder(dept, a, b) {
+            const order = getLaundryOptionsForDept(dept);
+            const nA = Array.isArray(a) ? a[0] : a;
+            const nB = Array.isArray(b) ? b[0] : b;
+            const idxA = order.indexOf(nA);
+            const idxB = order.indexOf(nB);
+            const rankA = idxA === -1 ? 9999 : idxA;
+            const rankB = idxB === -1 ? 9999 : idxB;
+            return (rankA - rankB) || compareLinenName(a, b);
         }
         function toggleLaundryBuildingField(dept) {
             const wrap = document.getElementById('laundry-building-wrap');
@@ -1645,7 +1785,7 @@
 
             const totals = new Map();
             targetRows.forEach(l => totals.set(l.itemName, (totals.get(l.itemName) || 0) + Number(l.quantity || 0)));
-            const sorted = Array.from(totals.entries()).sort(compareLinenName);
+            const sorted = Array.from(totals.entries()).sort((a, b) => compareLaundryByAdminOrder(dept, a, b));
             const sumAll = sorted.reduce((s, [, q]) => s + q, 0);
 
             document.getElementById('building-detail-title').textContent = `รายละเอียดผ้าแผนก ${dept}`;
