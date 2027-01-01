@@ -742,15 +742,28 @@
         const HK_BUILDINGS = ['A', 'B', 'Pano', 'Villa'];
         const DEFAULT_LAUNDRY_PRESETS = ['ผ้าเช็ดตัว', 'ผ้าเช็ดมือ', 'ผ้าเช็ดหน้า', 'ผ้าเช็ดเท้า', 'ผ้าปู L', 'ผ้าปู S', 'ซองนวม L', 'ซองนวม S', 'ปลอกหมอน'];
         const DEFAULT_UNIFORM_DEPTS = ['HK', 'FB', 'FO', 'SPA', 'ENG', 'KIT'];
-        const DEFAULT_UNIFORM_PRESETS = ['เสื้อยูนิฟอร์ม', 'กางเกงยูนิฟอร์ม', 'ชุดเชฟ', 'ผ้ากันเปื้อน'];
-        const DEFAULT_WASH_KG_OPTIONS = ['15 กก.', '25 กก.', '30 กก.', '50 กก.', '100 กก.'];
-        const DEFAULT_WASH_CATEGORIES = ['ผ้าขน (HK)', 'ผ้ารีด (HK)', 'ผ้า FB/FO/SPA', 'ยูนิฟอร์ม', 'ยูนิฟอร์ม HOD'];
-        const DEFAULT_WASH_TYPES = ['ซักปกติ', 'ซักน้ำร้อน', 'ซักน้ำเย็น', 'ซักถนอมผ้า', 'ซักแห้ง'];
-        const supabaseClient = (window.supabase && typeof window.supabase.createClient === 'function')
-            ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
+        const DEFAULT_UNIFORM_PRESETS = ['เสื้อเชิ้ต', 'กางเกง', 'ผ้ากันเปื้อน', 'เสื้อโปโล'];
+        const DEFAULT_WASH_KG_OPTIONS = ['15 กก.', '25 กก.', '35 กก.', '50 กก.'];
+        const DEFAULT_WASH_CATEGORIES = ['ผ้าขาว', 'ผ้าสี', 'ผ้าเช็ดตัว', 'ยูนิฟอร์ม'];
+        const DEFAULT_WASH_TYPES = ['ซักปกติ', 'ซักน้ำร้อน', 'ซักพิเศษ'];
 
+        const supabaseClient = (window.supabase && typeof window.supabase.createClient === 'function')
+            ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
+            : null;
+
+        function escapeHtml(str) {
+            return String(str ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
         function getLocalDateStr(d = new Date()) {
-            return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+            const y = d.getFullYear();
+            const m = String(d.getMonth() + 1).padStart(2, '0');
+            const day = String(d.getDate()).padStart(2, '0');
+            return `${y}-${m}-${day}`;
         }
         function getTodayStr() { return getLocalDateStr(new Date()); }
         function getNowTimeStr() {
@@ -763,12 +776,10 @@
         }
         function formatThaiDateShort(dateStr) {
             if (!dateStr) return '-';
-            const p = String(dateStr).split('-').map(Number);
-            if (p.length !== 3) return dateStr;
-            return new Date(p[0], p[1] - 1, p[2]).toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: 'numeric' });
-        }
-        function escapeHtml(s) {
-            return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+            const [y, m, d] = String(dateStr).split('-').map(Number);
+            if (!y || !m || !d) return dateStr;
+            const months = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+            return `${d} ${months[m - 1] || m} ${y + 543}`;
         }
         function togglePasswordVisibility(inputId, btn) {
             const input = document.getElementById(inputId);
@@ -2683,16 +2694,40 @@
             ctx.textAlign = 'right';
             ctx.fillText(`${sumAll} ผืน`, width - 40, totalY + 29);
 
-            // Download PNG
+            // Download PNG (รองรับทั้งคอมพิวเตอร์, iOS, Android และ WebView)
             const fileDate = laundryDateFilter || getTodayStr();
             const safeBld = dept === 'HK' ? `-${building}` : '';
-            const a = document.createElement('a');
-            a.download = `laundry-${dept}${safeBld}-${fileDate}.png`;
-            a.href = canvas.toDataURL('image/png');
-            document.body.appendChild(a);
-            a.click();
-            a.remove();
-            showToast('บันทึกรูปภาพเรียบร้อยแล้ว');
+            const fileName = `laundry-${dept}${safeBld}-${fileDate}.png`;
+
+            try {
+                canvas.toBlob(async (blob) => {
+                    if (!blob) {
+                        showToast('ไม่สามารถสร้างรูปภาพได้', 'error');
+                        return;
+                    }
+                    const file = new File([blob], fileName, { type: 'image/png' });
+                    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+                        try {
+                            await navigator.share({ files: [file], title: titleText });
+                            showToast('แชร์/บันทึกรูปภาพเรียบร้อยแล้ว');
+                            return;
+                        } catch (shareErr) {
+                            if (shareErr?.name === 'AbortError') return;
+                        }
+                    }
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = fileName;
+                    document.body.appendChild(a);
+                    a.click();
+                    a.remove();
+                    setTimeout(() => URL.revokeObjectURL(url), 4000);
+                    showToast('กำลังดาวน์โหลดรูปภาพ...');
+                }, 'image/png');
+            } catch {
+                showToast('เบราว์เซอร์นี้ไม่รองรับการบันทึกรูปอัตโนมัติ', 'error');
+            }
         }
 
         function renderView() {
