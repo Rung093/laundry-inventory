@@ -32,11 +32,23 @@
             body { background: #ffffff !important; color: #0f172a !important; }
             aside, #auth-screen, #loading-screen, #toast, #page-actions, .no-print { display: none !important; }
             #app-shell, main { display: block !important; width: 100% !important; max-width: 100% !important; padding: 0 !important; margin: 0 !important; }
+            body.pdf-printing > *:not(#pdf-print-area) { display: none !important; }
+            body.pdf-printing #pdf-print-area { display: block !important; width: 100% !important; }
             .rounded-2xl, .rounded-xl { box-shadow: none !important; border-color: #cbd5e1 !important; }
             table { width: 100% !important; border-collapse: collapse !important; font-size: 11px !important; }
             th, td { border: 1px solid #cbd5e1 !important; padding: 6px 8px !important; }
             button, input[type="checkbox"] { display: none !important; }
         }
+        #pdf-print-area { display: none; }
+        #pdf-print-area .pdf-header { display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 2px solid #2563eb; padding-bottom: 10px; margin-bottom: 14px; }
+        #pdf-print-area .pdf-brand { font-size: 18px; font-weight: 700; color: #1d4ed8; }
+        #pdf-print-area .pdf-title { font-size: 15px; font-weight: 700; margin-top: 2px; }
+        #pdf-print-area .pdf-meta { text-align: right; font-size: 11px; color: #475569; line-height: 1.5; }
+        #pdf-print-area .pdf-table { width: 100%; border-collapse: collapse; margin-top: 6px; font-size: 11.5px; }
+        #pdf-print-area .pdf-table th { background: #eff6ff !important; color: #1e3a8a; font-weight: 700; border: 1px solid #cbd5e1; padding: 7px 8px; text-align: left; }
+        #pdf-print-area .pdf-table td { border: 1px solid #cbd5e1; padding: 6px 8px; vertical-align: top; }
+        #pdf-print-area .pdf-table tr:nth-child(even) td { background: #f8fafc !important; }
+        #pdf-print-area .pdf-footer { margin-top: 16px; padding-top: 8px; border-top: 1px solid #e2e8f0; display: flex; justify-content: space-between; font-size: 11px; color: #64748b; }
     </style>
 </head>
 <body class="bg-slate-50 text-slate-900 min-h-dvh overflow-x-hidden">
@@ -220,15 +232,56 @@
                         <i data-lucide="clock-3" class="w-3.5 h-3.5 text-brand-600"></i>
                         <span id="live-clock-text">--:--:--</span>
                     </div>
-                    <button type="button" onclick="exportCurrentViewToPdf()" class="no-print inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold shrink-0 shadow-sm">
-                        <i data-lucide="file-down" class="w-3.5 h-3.5"></i>
-                        <span>ดาวน์โหลด PDF</span>
-                    </button>
                     <div id="page-actions" class="flex flex-wrap items-center gap-2 w-full sm:w-auto"></div>
                 </div>
             </header>
             <div id="view-content" class="space-y-4 sm:space-y-6 min-w-0"></div>
         </main>
+    </div>
+
+    <!-- PDF Export Options Modal -->
+    <div id="pdf-export-modal" class="fixed inset-0 z-[94] hidden items-center justify-center bg-slate-900/50 backdrop-blur-sm p-3 sm:p-4 overflow-y-auto">
+        <div class="bg-white rounded-2xl shadow-xl max-w-md w-full overflow-hidden fade-in my-auto">
+            <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+                <div>
+                    <h3 class="text-base font-bold text-slate-900">ตั้งค่าดาวน์โหลด PDF</h3>
+                    <p class="text-xs text-slate-500">เลือกวันที่และประเภทผ้าที่ต้องการสรุป</p>
+                </div>
+                <button type="button" onclick="closeModal('pdf-export-modal')" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+            <form id="pdf-export-form" class="p-5 space-y-4">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">ประจำวันที่ *</label>
+                    <input type="date" id="pdf-export-date" required class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm bg-white">
+                </div>
+                <div class="space-y-2">
+                    <div class="text-xs font-semibold text-slate-700">เลือกประเภทผ้าที่ต้องการดาวน์โหลด</div>
+                    <label class="flex items-center gap-2.5 p-2.5 rounded-xl border border-slate-200 bg-slate-50/60 cursor-pointer">
+                        <input type="checkbox" id="pdf-opt-laundry" checked class="w-4 h-4 rounded border-slate-300 text-indigo-600">
+                        <span class="text-sm font-medium text-slate-800">นับส่งผ้ารายวัน (HK, FB, FO, SPA)</span>
+                    </label>
+                    <label class="flex items-center gap-2.5 p-2.5 rounded-xl border border-slate-200 bg-slate-50/60 cursor-pointer">
+                        <input type="checkbox" id="pdf-opt-uniform" checked class="w-4 h-4 rounded border-slate-300 text-brand-600">
+                        <span class="text-sm font-medium text-slate-800">ยูนิฟอร์ม (แยกตามแผนก)</span>
+                    </label>
+                    <label class="flex items-center gap-2.5 p-2.5 rounded-xl border border-slate-200 bg-slate-50/60 cursor-pointer">
+                        <input type="checkbox" id="pdf-opt-hod" checked class="w-4 h-4 rounded border-slate-300 text-emerald-600">
+                        <span class="text-sm font-medium text-slate-800">ยูนิฟอร์ม HOD (แยกตามแผนก)</span>
+                    </label>
+                    <label class="flex items-center gap-2.5 p-2.5 rounded-xl border border-slate-200 bg-slate-50/60 cursor-pointer">
+                        <input type="checkbox" id="pdf-opt-wash" class="w-4 h-4 rounded border-slate-300 text-cyan-600">
+                        <span class="text-sm font-medium text-slate-800">ตารางรอบซักผ้า (แยกตามประเภทผ้า)</span>
+                    </label>
+                </div>
+                <div class="flex flex-col-reverse sm:flex-row justify-end gap-2 pt-2">
+                    <button type="button" onclick="closeModal('pdf-export-modal')" class="px-4 py-2 text-sm font-medium text-slate-700 bg-slate-100 rounded-xl">ยกเลิก</button>
+                    <button type="submit" class="px-5 py-2 text-sm font-semibold text-white bg-rose-600 hover:bg-rose-700 rounded-xl inline-flex items-center justify-center gap-1.5">
+                        <i data-lucide="file-down" class="w-4 h-4"></i>
+                        <span>ดาวน์โหลด PDF</span>
+                    </button>
+                </div>
+            </form>
+        </div>
     </div>
 
     <!-- Laundry Modal -->
@@ -671,95 +724,229 @@
             el.textContent = text;
             el.className = `text-[11px] font-semibold ${color}`;
         }
-        function exportCurrentViewToPdf() {
-            const titleEl = document.getElementById('page-title');
-            const viewTitle = (titleEl?.textContent || 'Laundry Report').trim();
-            const userName = escapeHtml(currentUser?.name || currentUser?.loginId || '-');
-            const nowText = `${formatThaiDateShort(getTodayStr())} เวลา ${getNowTimeStr()} น.`;
-
-            // ดึงตารางในหน้าปัจจุบันมาสร้างหน้า PDF แบบเรียงลำดับและจัดหน้าใหม่
-            const contentTable = document.querySelector('#view-content table');
-            let bodyHtml = '';
-
-            if (contentTable) {
-                const cloned = contentTable.cloneNode(true);
-                // ลบคอลัมน์จัดการ/ติ๊กเลือกออกก่อนพิมพ์
-                cloned.querySelectorAll('tr').forEach(tr => {
-                    const cells = Array.from(tr.children);
-                    if (cells.length) {
-                        const first = cells[0];
-                        if (first.querySelector('input[type="checkbox"]') || first.classList.contains('w-8')) first.remove();
-                    }
-                    const remaining = Array.from(tr.children);
-                    if (remaining.length) {
-                        const last = remaining[remaining.length - 1];
-                        if (last.textContent.trim() === 'จัดการ' || last.querySelector('button')) last.remove();
-                    }
-                });
-                // ลบคลาสที่ไม่จำเป็นเพื่อให้ตารางเต็มหน้ากระดาษสวยงาม
-                cloned.className = 'pdf-table';
-                bodyHtml = cloned.outerHTML;
-            } else {
-                const viewHtml = document.getElementById('view-content')?.innerHTML || '';
-                bodyHtml = `<div class="pdf-fallback">${viewHtml}</div>`;
-            }
-
-            const printWin = window.open('', '_blank', 'width=1100,height=750');
-            if (!printWin) {
-                showToast('กรุณาอนุญาตให้เบราว์เซอร์เปิดหน้าต่างป๊อปอัปเพื่อบันทึก PDF', 'warning');
+        function openPdfExportModal() {
+            const dateInput = document.getElementById('pdf-export-date');
+            if (dateInput) dateInput.value = getTodayStr();
+            openModal('pdf-export-modal');
+        }
+        document.getElementById('pdf-export-form').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const targetDate = document.getElementById('pdf-export-date').value || getTodayStr();
+            const opts = {
+                laundry: document.getElementById('pdf-opt-laundry').checked,
+                uniform: document.getElementById('pdf-opt-uniform').checked,
+                hod: document.getElementById('pdf-opt-hod').checked,
+                wash: document.getElementById('pdf-opt-wash').checked
+            };
+            if (!opts.laundry && !opts.uniform && !opts.hod && !opts.wash) {
+                showToast('กรุณาเลือกประเภทผ้าอย่างน้อย 1 รายการ', 'warning');
                 return;
             }
+            closeModal('pdf-export-modal');
+            exportCurrentViewToPdf(targetDate, opts);
+        });
+        function exportCurrentViewToPdf(selectedDate = null, opts = { laundry: true, uniform: true, hod: true, wash: false }) {
+            const targetDate = selectedDate || getTodayStr();
+            const userName = escapeHtml(currentUser?.name || currentUser?.loginId || '-');
+            const nowText = `${formatThaiDateShort(getTodayStr())} เวลา ${getNowTimeStr()} น.`;
+            const dateTitle = formatThaiDateShort(targetDate);
 
-            printWin.document.open();
-            printWin.document.write(`<!DOCTYPE html>
-<html lang="th">
-<head>
-    <meta charset="UTF-8">
-    <title>LaundryReport_${escapeHtml(viewTitle)}_${getTodayStr()}</title>
-    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;600;700&display=swap" rel="stylesheet">
-    <style>
-        @page { size: A4 landscape; margin: 12mm; }
-        body { font-family: 'Noto Sans Thai', sans-serif; color: #0f172a; margin: 0; padding: 0; font-size: 12px; }
-        .pdf-header { display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 2px solid #2563eb; padding-bottom: 10px; margin-bottom: 14px; }
-        .pdf-brand { font-size: 18px; font-weight: 700; color: #1d4ed8; }
-        .pdf-title { font-size: 15px; font-weight: 700; margin-top: 2px; }
-        .pdf-meta { text-align: right; font-size: 11px; color: #475569; line-height: 1.5; }
-        .pdf-table { width: 100%; border-collapse: collapse; margin-top: 6px; font-size: 11.5px; }
-        .pdf-table th { background: #eff6ff; color: #1e3a8a; font-weight: 700; border: 1px solid #cbd5e1; padding: 7px 8px; text-align: left; }
-        .pdf-table td { border: 1px solid #cbd5e1; padding: 6px 8px; vertical-align: top; }
-        .pdf-table tr:nth-child(even) td { background: #f8fafc; }
-        .pdf-footer { margin-top: 16px; padding-top: 8px; border-top: 1px solid #e2e8f0; display: flex; justify-content: space-between; font-size: 11px; color: #64748b; }
-        .pdf-actions { margin-bottom: 12px; text-align: right; }
-        .pdf-btn { background: #2563eb; color: #fff; border: none; padding: 8px 16px; border-radius: 8px; font-weight: 600; cursor: pointer; font-family: inherit; }
-        @media print { .pdf-actions { display: none; } }
-    </style>
-</head>
-<body>
-    <div class="pdf-actions">
-        <button class="pdf-btn" onclick="window.print()">บันทึกเป็น PDF / พิมพ์</button>
-    </div>
-    <div class="pdf-header">
-        <div>
-            <div class="pdf-brand">Laundry Report</div>
-            <div class="pdf-title">รายงาน: ${escapeHtml(viewTitle)}</div>
-        </div>
-        <div class="pdf-meta">
-            <div>ออกรายงานเมื่อ: ${nowText}</div>
-            <div>ผู้จัดทำ: ${userName}</div>
-        </div>
-    </div>
-    ${bodyHtml}
-    <div class="pdf-footer">
-        <div>เอกสารสร้างจากระบบ Laundry Report</div>
-        <div>วันที่พิมพ์: ${nowText}</div>
-    </div>
-    <script>
-        window.onload = function() { setTimeout(function() { window.print(); }, 350); };
-    <\/script>
-</body>
-</html>`);
-            printWin.document.close();
-            showToast('สร้างรายงาน PDF เรียบร้อยแล้ว', 'success');
+            // 1) สรุปยอดนับส่งผ้ารายวัน แยกตามแผนก
+            const laundryRows = (state.laundry || []).filter(l => l.date === targetDate);
+            const laundryTotal = laundryRows.reduce((s, l) => s + Number(l.quantity || 0), 0);
+            const laundryDeptSections = LAUNDRY_DEPTS.map(dept => {
+                const rows = laundryRows.filter(l => (l.dept || 'HK') === dept);
+                const itemMap = new Map();
+                rows.forEach(r => {
+                    const key = r.itemName || 'ไม่ระบุ';
+                    itemMap.set(key, (itemMap.get(key) || 0) + Number(r.quantity || 0));
+                });
+                const sorted = Array.from(itemMap.entries()).sort((a, b) => compareLaundryByAdminOrder(dept, a, b));
+                const deptSum = sorted.reduce((s, [, q]) => s + q, 0);
+                return `
+                    <tr>
+                        <td style="font-weight:700; width:14%;">${escapeHtml(dept)}</td>
+                        <td style="width:68%;">
+                            ${sorted.length
+                                ? sorted.map(([name, qty]) => `<span style="display:inline-block; margin-right:10px; margin-bottom:2px;">• ${escapeHtml(name)}: <b>${qty}</b></span>`).join('')
+                                : '<span style="color:#94a3b8;">ไม่มีรายการ</span>'}
+                        </td>
+                        <td style="text-align:right; font-weight:700; width:18%;">${deptSum} ชิ้น</td>
+                    </tr>
+                `;
+            }).join('');
+
+            const buildUniformSummaryTable = (rows, deptOrder, typeOrder, emptyText) => {
+                const deptMap = new Map();
+                (deptOrder || []).forEach(d => deptMap.set(d, new Map()));
+                rows.forEach(u => {
+                    const d = u.dept || 'อื่นๆ';
+                    if (!deptMap.has(d)) deptMap.set(d, new Map());
+                    const itemMap = deptMap.get(d);
+                    const t = u.itemType || 'ไม่ระบุ';
+                    itemMap.set(t, (itemMap.get(t) || 0) + Number(u.quantity || 0));
+                });
+                const tableRows = Array.from(deptMap.entries()).map(([dept, itemMap]) => {
+                    const sortedItems = Array.from(itemMap.entries()).sort(([a], [b]) => {
+                        const idxA = (typeOrder || []).indexOf(a);
+                        const idxB = (typeOrder || []).indexOf(b);
+                        const rA = idxA === -1 ? 9999 : idxA;
+                        const rB = idxB === -1 ? 9999 : idxB;
+                        return (rA - rB) || String(a || '').localeCompare(String(b || ''), 'th');
+                    });
+                    const deptSum = sortedItems.reduce((s, [, q]) => s + q, 0);
+                    return `
+                        <tr>
+                            <td style="font-weight:700; width:14%;">${escapeHtml(dept)}</td>
+                            <td style="width:68%;">
+                                ${sortedItems.length
+                                    ? sortedItems.map(([name, qty]) => `<span style="display:inline-block; margin-right:10px; margin-bottom:2px;">• ${escapeHtml(name)}: <b>${qty}</b></span>`).join('')
+                                    : '<span style="color:#94a3b8;">ไม่มีรายการ</span>'}
+                            </td>
+                            <td style="text-align:right; font-weight:700; width:18%;">${deptSum} ชุด</td>
+                        </tr>
+                    `;
+                }).join('');
+                return tableRows || `<tr><td colspan="3" style="text-align:center; color:#94a3b8;">${emptyText}</td></tr>`;
+            };
+
+            const uniformRows = (state.uniforms || []).filter(u => u.date === targetDate);
+            const uniformTotal = uniformRows.reduce((s, u) => s + Number(u.quantity || 0), 0);
+            const uniformTableRows = buildUniformSummaryTable(
+                uniformRows,
+                state.uniformDepts || DEFAULT_UNIFORM_DEPTS,
+                state.uniformTypes || DEFAULT_UNIFORM_PRESETS,
+                'ไม่มียอดส่งยูนิฟอร์ม'
+            );
+
+            const hodRows = (state.uniformsHod || []).filter(u => u.date === targetDate);
+            const hodTotal = hodRows.reduce((s, u) => s + Number(u.quantity || 0), 0);
+            const hodTableRows = buildUniformSummaryTable(
+                hodRows,
+                state.uniformHodDepts || DEFAULT_UNIFORM_DEPTS,
+                state.uniformHodTypes || DEFAULT_UNIFORM_PRESETS,
+                'ไม่มียอดส่งยูนิฟอร์ม HOD'
+            );
+
+            const washRows = (state.washCycles || []).filter(w => w.date === targetDate);
+            const washTotalRounds = washRows.length;
+            const washCatMap = new Map();
+            washRows.forEach(w => {
+                const cat = w.category || 'ไม่ระบุประเภท';
+                if (!washCatMap.has(cat)) washCatMap.set(cat, { rounds: 0, qty: 0 });
+                const entry = washCatMap.get(cat);
+                entry.rounds += 1;
+                entry.qty += Number(w.quantity || 0);
+            });
+            const washTableRows = Array.from(washCatMap.entries()).map(([cat, info]) => `
+                <tr>
+                    <td style="font-weight:700;">${escapeHtml(cat)}</td>
+                    <td style="text-align:right;">${info.rounds} รอบ</td>
+                    <td style="text-align:right;">${info.qty} ชิ้น/ชุด</td>
+                </tr>
+            `).join('') || '<tr><td colspan="3" style="text-align:center; color:#94a3b8;">ไม่มีรายการรอบซักผ้า</td></tr>';
+
+            const summaryCards = [
+                opts.laundry ? `<div style="flex:1; border:1px solid #cbd5e1; border-radius:8px; padding:8px 12px; background:#eff6ff;"><div style="font-size:11px; color:#475569;">รวมผ้าส่งรายวัน</div><div style="font-size:16px; font-weight:700; color:#1d4ed8;">${laundryTotal} ชิ้น</div></div>` : '',
+                opts.uniform ? `<div style="flex:1; border:1px solid #cbd5e1; border-radius:8px; padding:8px 12px; background:#f8fafc;"><div style="font-size:11px; color:#475569;">รวมยูนิฟอร์ม</div><div style="font-size:16px; font-weight:700; color:#0f172a;">${uniformTotal} ชุด</div></div>` : '',
+                opts.hod ? `<div style="flex:1; border:1px solid #cbd5e1; border-radius:8px; padding:8px 12px; background:#ecfdf5;"><div style="font-size:11px; color:#475569;">รวมยูนิฟอร์ม HOD</div><div style="font-size:16px; font-weight:700; color:#047857;">${hodTotal} ชุด</div></div>` : '',
+                opts.wash ? `<div style="flex:1; border:1px solid #cbd5e1; border-radius:8px; padding:8px 12px; background:#ecfeff;"><div style="font-size:11px; color:#475569;">รวมรอบซักผ้า</div><div style="font-size:16px; font-weight:700; color:#0e7490;">${washTotalRounds} รอบ</div></div>` : ''
+            ].filter(Boolean).join('');
+
+            const sectionBlocks = [];
+            let secNo = 1;
+            if (opts.laundry) {
+                sectionBlocks.push(`
+                    <div style="margin-top:12px;">
+                        <div style="font-size:13px; font-weight:700; color:#1e3a8a; margin-bottom:4px;">${secNo++}. สรุปนับส่งผ้ารายวัน แยกตามแผนก</div>
+                        <table class="pdf-table">
+                            <thead><tr><th>แผนก</th><th>รายละเอียดรายการผ้า</th><th style="text-align:right;">ยอดรวม</th></tr></thead>
+                            <tbody>
+                                ${laundryDeptSections}
+                                <tr><td colspan="2" style="text-align:right; font-weight:700; background:#eff6ff;">รวมผ้าส่งทั้งหมด</td><td style="text-align:right; font-weight:700; background:#eff6ff; color:#1d4ed8;">${laundryTotal} ชิ้น</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                `);
+            }
+            if (opts.uniform) {
+                sectionBlocks.push(`
+                    <div style="margin-top:14px;">
+                        <div style="font-size:13px; font-weight:700; color:#1e3a8a; margin-bottom:4px;">${secNo++}. สรุปยูนิฟอร์ม แยกตามแผนก</div>
+                        <table class="pdf-table">
+                            <thead><tr><th>แผนก</th><th>รายละเอียดชนิดชุด</th><th style="text-align:right;">ยอดรวม</th></tr></thead>
+                            <tbody>
+                                ${uniformTableRows}
+                                <tr><td colspan="2" style="text-align:right; font-weight:700; background:#eff6ff;">รวมยูนิฟอร์มทั้งหมด</td><td style="text-align:right; font-weight:700; background:#eff6ff; color:#1d4ed8;">${uniformTotal} ชุด</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                `);
+            }
+            if (opts.hod) {
+                sectionBlocks.push(`
+                    <div style="margin-top:14px;">
+                        <div style="font-size:13px; font-weight:700; color:#047857; margin-bottom:4px;">${secNo++}. สรุปยูนิฟอร์ม HOD แยกตามแผนก</div>
+                        <table class="pdf-table">
+                            <thead><tr><th>แผนก</th><th>รายละเอียดชนิดชุด HOD</th><th style="text-align:right;">ยอดรวม</th></tr></thead>
+                            <tbody>
+                                ${hodTableRows}
+                                <tr><td colspan="2" style="text-align:right; font-weight:700; background:#ecfdf5;">รวมยูนิฟอร์ม HOD ทั้งหมด</td><td style="text-align:right; font-weight:700; background:#ecfdf5; color:#047857;">${hodTotal} ชุด</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                `);
+            }
+            if (opts.wash) {
+                sectionBlocks.push(`
+                    <div style="margin-top:14px;">
+                        <div style="font-size:13px; font-weight:700; color:#0e7490; margin-bottom:4px;">${secNo++}. สรุปรอบซักผ้า แยกตามประเภทผ้า</div>
+                        <table class="pdf-table">
+                            <thead><tr><th>ประเภทผ้า</th><th style="text-align:right;">จำนวนรอบ</th><th style="text-align:right;">ยอดชิ้น/ชุด</th></tr></thead>
+                            <tbody>
+                                ${washTableRows}
+                                <tr><td style="text-align:right; font-weight:700; background:#ecfeff;">รวมรอบซักทั้งหมด</td><td style="text-align:right; font-weight:700; background:#ecfeff; color:#0e7490;">${washTotalRounds} รอบ</td><td style="background:#ecfeff;"></td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                `);
+            }
+
+            let printArea = document.getElementById('pdf-print-area');
+            if (!printArea) {
+                printArea = document.createElement('div');
+                printArea.id = 'pdf-print-area';
+                document.body.appendChild(printArea);
+            }
+            printArea.innerHTML = `
+                <div class="pdf-header">
+                    <div>
+                        <div class="pdf-brand">Laundry Report</div>
+                        <div class="pdf-title">สรุปยอดผ้ารายวัน</div>
+                    </div>
+                    <div class="pdf-meta">
+                        <div>ประจำวันที่: <b>${escapeHtml(dateTitle)}</b></div>
+                        <div>ออกรายงานเมื่อ: ${nowText} | ผู้จัดทำ: ${userName}</div>
+                    </div>
+                </div>
+                <div style="display:flex; gap:10px; margin-bottom:14px;">${summaryCards}</div>
+                ${sectionBlocks.join('')}
+                <div class="pdf-footer">
+                    <div>เอกสารสรุปยอดผ้ารายวันจากระบบ Laundry Report</div>
+                    <div>วันที่พิมพ์: ${nowText}</div>
+                </div>
+            `;
+
+            const cleanup = () => {
+                document.body.classList.remove('pdf-printing');
+                window.removeEventListener('afterprint', cleanup);
+            };
+            window.addEventListener('afterprint', cleanup);
+            document.body.classList.add('pdf-printing');
+            setTimeout(() => {
+                window.print();
+                setTimeout(cleanup, 1500);
+            }, 150);
         }
         function openModal(id) {
             const el = document.getElementById(id);
@@ -1916,6 +2103,12 @@
             } else if (activeView === 'dashboard') {
                 document.getElementById('page-title').textContent = 'ภาพรวม';
                 document.getElementById('page-subtitle').textContent = '';
+                actions.innerHTML = `
+                    <button type="button" onclick="openPdfExportModal()" class="no-print inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-semibold shadow-sm">
+                        <i data-lucide="file-down" class="w-4 h-4"></i>
+                        <span>ดาวน์โหลด PDF</span>
+                    </button>
+                `;
 
                 const today = getTodayStr();
                 const todayLaundryRows = state.laundry.filter(l => l.date === today);
