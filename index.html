@@ -7,6 +7,7 @@
     <meta name="apple-mobile-web-app-title" content="Laundry Report">
     <meta name="theme-color" content="#2563eb">
     <title>Laundry Report</title>
+    <link rel="manifest" href="data:application/manifest+json,%7B%22name%22%3A%22Laundry%20Report%22%2C%22short_name%22%3A%22Laundry%22%2C%22display%22%3A%22standalone%22%2C%22background_color%22%3A%22%23f8fafc%22%2C%22theme_color%22%3A%22%232563eb%22%7D">
     <link id="app-icon-link" rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%233b82f6'/%3E%3Cstop offset='100%25' stop-color='%231d4ed8'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='512' height='512' rx='112' fill='url(%23g)'/%3E%3Ccircle cx='256' cy='268' r='132' fill='none' stroke='%23ffffff' stroke-width='26' opacity='0.95'/%3E%3Cpath d='M162 282c32-38 62-38 94 0s62 38 94 0' fill='none' stroke='%23ffffff' stroke-width='22' stroke-linecap='round'/%3E%3Ccircle cx='188' cy='178' r='14' fill='%23ffffff'/%3E%3Ccircle cx='234' cy='178' r='14' fill='%23ffffff'/%3E%3C/svg%3E">
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://unpkg.com/lucide@latest"></script>
@@ -37,7 +38,6 @@
         #view-content { overflow-anchor: none; }
         #mobile-nav-backdrop { transition: opacity 0.22s ease; }
         #app-sidebar { transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1); will-change: transform; }
-        /* UI Polish & Micro-interactions */
         .card-lift { transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.2s ease, border-color 0.2s ease; }
         .card-lift:hover { transform: translateY(-2px); box-shadow: 0 10px 25px -10px rgba(15, 23, 42, 0.14); }
         tbody tr { transition: background-color 0.14s ease; }
@@ -235,7 +235,7 @@
             </button>
         </div>
 
-        <!-- Sidebar Drawer (Separate Left Layer on Mobile, Sticky on Desktop) -->
+        <!-- Sidebar Drawer -->
         <aside id="app-sidebar" class="fixed inset-y-0 left-0 z-50 w-64 max-w-[82vw] h-dvh max-h-dvh overflow-hidden bg-white border-r border-slate-200 flex flex-col justify-between shrink-0 shadow-2xl transform -translate-x-full transition-transform duration-200 ease-out lg:translate-x-0 lg:shadow-none lg:sticky lg:top-0 lg:h-dvh lg:w-64 xl:w-72">
             <div class="flex flex-col min-h-0 flex-1 overflow-y-auto overscroll-contain touch-pan-y" style="-webkit-overflow-scrolling: touch;">
                 <div class="p-4 flex items-center justify-between gap-2.5 border-b border-slate-100 shrink-0">
@@ -751,6 +751,21 @@
             ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
             : null;
 
+        let deferredInstallPrompt = null;
+        window.addEventListener('beforeinstallprompt', (e) => {
+            e.preventDefault();
+            deferredInstallPrompt = e;
+        });
+        async function triggerInstallApp() {
+            if (deferredInstallPrompt) {
+                deferredInstallPrompt.prompt();
+                await deferredInstallPrompt.userChoice;
+                deferredInstallPrompt = null;
+            } else {
+                showToast('กดเมนูเบราว์เซอร์ (แชร์ / ⋮) แล้วเลือก "เพิ่มไปยังหน้าจอโฮม"', 'warning');
+            }
+        }
+
         function escapeHtml(str) {
             return String(str ?? '')
                 .replace(/&/g, '&amp;')
@@ -854,6 +869,7 @@
         let currentUser = null;
         let pendingForcePasswordUser = null;
         let activeView = 'dashboard';
+        let lastRenderedView = 'dashboard';
         let laundryDateFilter = getTodayStr();
         let laundryDeptFilter = 'ALL';
         let laundryHkBuildingFilter = 'ALL';
@@ -944,6 +960,8 @@
                 setSyncStatus('อัปเดตสดแล้ว', 'text-emerald-600');
                 if (currentUser && (forceRender || (!isAnyModalOpen() && !isUserTypingInForm()))) {
                     renderView();
+                } else if (currentUser) {
+                    pendingRemoteRender = true;
                 }
                 return true;
             } catch {
@@ -1320,6 +1338,7 @@
             }
         }
         function setView(view) {
+            const isViewChanged = activeView !== view;
             activeView = view;
             document.querySelectorAll('.nav-btn').forEach(b => {
                 if (b.id === 'nav-superadmin-btn' && !isSuperAdminRole()) {
@@ -1334,6 +1353,9 @@
                 closeMobileNav();
             }
             renderView();
+            if (isViewChanged) {
+                window.scrollTo({ top: 0, behavior: 'auto' });
+            }
             const content = document.getElementById('view-content');
             if (content) {
                 content.classList.remove('view-enter');
@@ -1517,6 +1539,7 @@
                 superBtn.classList.toggle('flex', isSuperAdminRole());
             }
             setView('dashboard');
+            loadStateFromSupabase({ showOverlay: false, forceRender: true });
         }
         function tryAutoLoginFromRemembered() {
             try {
@@ -1569,7 +1592,6 @@
                 hideLoading();
                 user = findUser();
             } else {
-                // มีข้อมูลในเครื่องแล้ว เข้าได้ทันทีแล้วค่อยซิงค์ล่าสุดในพื้นหลัง
                 loadStateFromSupabase({ showOverlay: false, forceRender: true });
             }
 
@@ -2330,7 +2352,7 @@
                 const t = u.itemType || 'ไม่ระบุ';
                 entry.items.set(t, (entry.items.get(t) || 0) + qty);
             });
-            const deptCardsHtml = Array.from(deptMap.values()).map((entry, deptIdx, deptArr) => {
+            const deptCardsHtml = Array.from(deptMap.values()).map((entry) => {
                 const selected = slice.deptFilter === entry.dept;
                 const inDeptOrder = slice.depts.includes(entry.dept);
                 const orderIdx = slice.depts.indexOf(entry.dept);
@@ -2632,25 +2654,17 @@
                 if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = 1; ctx.stroke(); }
             };
 
-            // Background
             ctx.fillStyle = '#ffffff';
             ctx.fillRect(0, 0, width, height);
-
-            // Top Accent Bar
             ctx.fillStyle = '#2563eb';
             ctx.fillRect(0, 0, width, 6);
-
-            // Header
             ctx.fillStyle = '#0f172a';
             ctx.font = 'bold 21px "Noto Sans Thai", "Inter", sans-serif';
             ctx.textAlign = 'left';
             ctx.fillText(titleText, 24, 44);
-
             ctx.fillStyle = '#64748b';
             ctx.font = '500 14px "Noto Sans Thai", "Inter", sans-serif';
             ctx.fillText(`${dateText} · รวมทั้งหมด ${sumAll} ผืน`, 24, 68);
-
-            // Divider
             ctx.strokeStyle = '#e2e8f0';
             ctx.lineWidth = 1;
             ctx.beginPath();
@@ -2658,7 +2672,6 @@
             ctx.lineTo(width - 24, 88);
             ctx.stroke();
 
-            // Rows
             let y = headerH - 6;
             if (!sorted.length) {
                 ctx.fillStyle = '#94a3b8';
@@ -2672,7 +2685,6 @@
                     ctx.font = '600 15px "Noto Sans Thai", "Inter", sans-serif';
                     ctx.textAlign = 'left';
                     ctx.fillText(name, 40, y + 27);
-
                     ctx.fillStyle = '#4338ca';
                     ctx.font = 'bold 16px "Noto Sans Thai", "Inter", sans-serif';
                     ctx.textAlign = 'right';
@@ -2681,20 +2693,17 @@
                 });
             }
 
-            // Total Bar
             const totalY = height - footerH + 6;
             roundRect(24, totalY, width - 48, 46, 12, '#eff6ff', '#bfdbfe');
             ctx.fillStyle = '#1e3a8a';
             ctx.font = 'bold 15px "Noto Sans Thai", "Inter", sans-serif';
             ctx.textAlign = 'left';
             ctx.fillText('ยอดรวมทั้งหมด', 40, totalY + 29);
-
             ctx.fillStyle = '#1d4ed8';
             ctx.font = 'bold 18px "Noto Sans Thai", "Inter", sans-serif';
             ctx.textAlign = 'right';
             ctx.fillText(`${sumAll} ผืน`, width - 40, totalY + 29);
 
-            // Download PNG (รองรับทั้งคอมพิวเตอร์, iOS, Android และ WebView)
             const fileDate = laundryDateFilter || getTodayStr();
             const safeBld = dept === 'HK' ? `-${building}` : '';
             const fileName = `laundry-${dept}${safeBld}-${fileDate}.png`;
@@ -2734,11 +2743,12 @@
             const content = document.getElementById('view-content');
             const actions = document.getElementById('page-actions');
             const isAdmin = isAdminRole();
-            const prevScrollY = window.scrollY || document.documentElement.scrollTop || 0;
-            const prevTableScrolls = Array.from(content.querySelectorAll('.overflow-x-auto')).map(el => ({
-                left: el.scrollLeft,
-                top: el.scrollTop
-            }));
+            const isSameView = activeView === lastRenderedView;
+            const prevScrollY = isSameView ? (window.scrollY || document.documentElement.scrollTop || 0) : 0;
+            const prevTableScrolls = isSameView
+                ? Array.from(content.querySelectorAll('.overflow-x-auto')).map(el => ({ left: el.scrollLeft, top: el.scrollTop }))
+                : [];
+            lastRenderedView = activeView;
             actions.innerHTML = '';
 
             if (activeView === 'laundry') {
@@ -2837,6 +2847,10 @@
                 document.getElementById('page-title').textContent = 'ภาพรวม';
                 document.getElementById('page-subtitle').textContent = '';
                 actions.innerHTML = `
+                    <button type="button" onclick="triggerInstallApp()" class="no-print inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold shadow-sm">
+                        <i data-lucide="download" class="w-4 h-4"></i>
+                        <span>ติดตั้งเป็นแอป</span>
+                    </button>
                     <button type="button" onclick="openPdfExportModal()" class="no-print inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-semibold shadow-sm">
                         <i data-lucide="file-down" class="w-4 h-4"></i>
                         <span>ดาวน์โหลด PDF</span>
@@ -2857,6 +2871,7 @@
                     { label: '+ ยูนิฟอร์ม HOD', desc: 'ระดับหัวหน้าแผนก (5 ช่อง)', icon: 'award', cls: 'bg-emerald-600 hover:bg-emerald-700 text-white', action: "openUniformModal('hod')" },
                     { label: '+ รับ-เบิกสินค้า', desc: 'ตัด/เติมสต็อกทันที', icon: 'arrow-left-right', cls: 'bg-amber-600 hover:bg-amber-700 text-white', action: "openTxModal()" },
                     { label: '+ เพิ่มสินค้า', desc: 'สร้างรายการในสต็อก', icon: 'package-plus', cls: 'bg-slate-800 hover:bg-slate-900 text-white', action: "openInventoryModal()" },
+                    { label: 'ติดตั้งเป็นแอป', desc: 'เพิ่มลงหน้าจอหลัก', icon: 'download', cls: 'bg-brand-600 hover:bg-brand-700 text-white', action: "triggerInstallApp()" },
                     { label: 'ดาวน์โหลด PDF', desc: 'สรุปยอดผ้ารายวัน', icon: 'file-down', cls: 'bg-rose-600 hover:bg-rose-700 text-white', action: "openPdfExportModal()" }
                 ];
 
@@ -3116,7 +3131,6 @@
                 const catList = getWashCategories();
                 const washTypeList = getWashTypes();
 
-                // จำแนกการซักแยกตามประเภทผ้า (จากรายการของวัน/ตัวกรองวันที่)
                 const categoryMap = new Map();
                 catList.forEach(c => categoryMap.set(c, { category: c, rounds: 0, totalKg: 0, kgBreakdown: new Map() }));
                 dayCycles.forEach(w => {
@@ -3332,7 +3346,6 @@
         });
         setInterval(() => { document.getElementById('live-clock-text').textContent = `${formatThaiDateShort(getTodayStr())} · ${getNowTimeWithSecStr()}`; }, 1000);
 
-        // ป้องกันการซูมบนมือถือ (iOS Safari / Chrome Mobile)
         document.addEventListener('gesturestart', (e) => e.preventDefault(), { passive: false });
         document.addEventListener('gesturechange', (e) => e.preventDefault(), { passive: false });
         document.addEventListener('gestureend', (e) => e.preventDefault(), { passive: false });
@@ -3346,7 +3359,6 @@
             lastTouchEndAt = now;
         }, { passive: false });
 
-        // Ripple Effect เมื่อกดปุ่ม (ยกเว้นปุ่มลอยและปุ่มที่มีตำแหน่งพิเศษ)
         document.addEventListener('click', (e) => {
             const btn = e.target.closest('button');
             if (!btn || btn.disabled || btn.id === 'scroll-top-btn' || btn.classList.contains('fixed') || btn.classList.contains('absolute')) return;
@@ -3362,7 +3374,6 @@
             setTimeout(() => wave.remove(), 550);
         });
 
-        // แสดงปุ่มลอยกลับขึ้นด้านบนเมื่อเลื่อนหน้าลง
         window.addEventListener('scroll', () => {
             const btn = document.getElementById('scroll-top-btn');
             if (!btn) return;
